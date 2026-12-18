@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="432" height="432">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A5BE0"/><stop offset="1" stop-color="#1F35A0"/></linearGradient></defs>
+  <rect width="108" height="108" fill="url(#g)"/>
+  <circle cx="54" cy="54" r="30" fill="#fff" fill-opacity="0.10"/>
+  <!-- caddie de profil, plus grand, centré -->
+  <path d="M30,38 H37 L43,63 H71 L77,45 H39.5" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M41.5,51 H74.5 M43,57 H72.5" stroke="#fff" stroke-width="1.8" stroke-opacity="0.75" stroke-linecap="round"/>
+  <circle cx="46" cy="71" r="3.8" fill="#fff"/><circle cx="68" cy="71" r="3.8" fill="#fff"/>
+  <!-- main gauche sur la poignée -->
+  <g transform="translate(18,32)">
+    <rect x="0" y="0" width="7" height="12" rx="2" fill="#FFD45C"/>
+    <path d="M5,0.5 H11 Q16,0.5 16,6 Q16,11.5 11,11.5 H5 Z" fill="#F7C9A1"/>
+    <path d="M9,0.8 Q11,-3.5 15,-2.5 Q16.5,-0.5 14,1.5 Z" fill="#F7C9A1"/>
+    <path d="M10,4 H14.5 M10,8 H15" stroke="#D08F62" stroke-width="0.9" stroke-linecap="round"/>
+  </g>
+  <!-- main droite sur le bord du panier -->
+  <g transform="translate(90,39) scale(-1,1)">
+    <rect x="0" y="0" width="7" height="12" rx="2" fill="#F0A04B"/>
+    <path d="M5,0.5 H11 Q16,0.5 16,6 Q16,11.5 11,11.5 H5 Z" fill="#E9B48A"/>
+    <path d="M9,0.8 Q11,-3.5 15,-2.5 Q16.5,-0.5 14,1.5 Z" fill="#E9B48A"/>
+    <path d="M10,4 H14.5 M10,8 H15" stroke="#B9774B" stroke-width="0.9" stroke-linecap="round"/>
+  </g>
+</svg>

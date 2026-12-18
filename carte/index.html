@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Carte de fidélité partagée · ListUp</title>
+<link rel="icon" href="../logo/favicon.png">
+<style>
+  :root { --blue: #2A4BC8; --ink: #1B1F1A; --muted: #5d6680; --bg: #eef1f8; --card: #FFFFFF; --line: #E3E6DF; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 32px 16px 48px; display: flex; flex-direction: column; gap: 16px; }
+  .logo { width: 88px; height: 88px; border-radius: 22px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+  .logo img { width: 100%; height: 100%; display: block; }
+  h1 { margin: 0; font-size: 24px; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .btn { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 18px; border-radius: 14px; background: linear-gradient(135deg,#5b9bff,#2a4bc8 55%,#0b1f6e); color: #fff; font-weight: 700; font-size: 17px; text-decoration: none; text-align: center; border: 0; }
+  .btn.alt { background: var(--card); color: var(--blue); border: 1.5px solid var(--blue); }
+  button.btn { width: 100%; font-family: inherit; cursor: pointer; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .c { border-radius: 14px; color: #fff; padding: 10px; min-height: 80px; display: flex; flex-direction: column; justify-content: space-between; }
+  .c b { font-size: 16px; } .c small { opacity: .85; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo"><img src="../logo/synclist.png" alt="Logo ListUp"></div>
+  <h1 id="title">Carte de fidélité partagée</h1>
+  <div class="cards" id="cards"></div>
+  <a class="btn" id="open" href="#">Ajouter à Mes cartes dans l’appli</a>
+  <button class="btn alt" id="pc" type="button">Ajouter à ListUp sur ce PC</button>
+  <a class="btn alt" id="dl" href="https://github.com/bluewhiteflag/bluewhiteflag.github.io/releases/latest">Je n’ai pas l’appli : la télécharger</a>
+  <p class="muted" id="bad" hidden>Ce lien est incomplet. Demandez à la personne de vous le renvoyer.</p>
+</main>
+<script>
+  fetch('https://api.github.com/repos/bluewhiteflag/bluewhiteflag.github.io/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      var apk = ((j && j.assets) || []).filter(function (a) { return /\.apk$/.test(a.name); });
+      var v = j && j.tag_name ? j.tag_name.replace(/^v/, '') : '';
+      var best = apk.filter(function (a) { return a.name.indexOf('-' + v + '.apk') > 0; })[0] || apk[0];
+      if (best) document.getElementById('dl').href = best.browser_download_url;
+    }).catch(function () {});
+  (function () {
+    var frag = location.hash.replace(/^#/, '');
+    var cards = null;
+    try {
+      var s = frag.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+      var bin = atob(s), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      cards = JSON.parse(new TextDecoder().decode(bytes)).filter(function (c) { return c && c.n; });
+    } catch (e) { cards = null; }
+    if (!cards || !cards.length) { document.getElementById('bad').hidden = false; document.getElementById('open').hidden = true; document.getElementById('pc').hidden = true; return; }
+    document.getElementById('title').textContent = cards.length > 1 ? cards.length + ' cartes de fidélité partagées' : 'Carte de fidélité ' + (cards[0].s || 'partagée');
+    var color = function (c) { var v = Number(c.c) || 0xFF1F6FD1; return '#' + ('000000' + (v & 0xFFFFFF).toString(16)).slice(-6); };
+    var box = document.getElementById('cards');
+    cards.forEach(function (c) {
+      var d = document.createElement('div'); d.className = 'c'; d.style.background = color(c);
+      var b = document.createElement('b'); b.textContent = c.s || 'Carte';
+      var m = document.createElement('small'); m.textContent = '…' + String(c.n).slice(-4) + (c.p ? ' · code de paiement' : '');
+      d.appendChild(b); d.appendChild(m); box.appendChild(d);
+    });
+    var fallback = location.origin + location.pathname.replace(/carte\/?$/, '');
+    document.getElementById('open').href =
+      'intent://carte#Intent;scheme=uncaddie;package=fr.pascal.listecourses;S.c=' + encodeURIComponent(frag) +
+      ';S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
+    // ListUp sur PC est sur le même site : la page du PC reprend les cartes à son ouverture
+    document.getElementById('pc').onclick = function () {
+      try { localStorage.setItem('listup-pc-import', frag); } catch (e) {}
+      location.href = '../pc/';
+    };
+    if (!/Android/i.test(navigator.userAgent)) { document.getElementById('open').hidden = true; document.getElementById('dl').hidden = true; }
+  })();
+</script>
+</body>
+</html>

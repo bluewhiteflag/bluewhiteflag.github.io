@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ListUp – Politique de confidentialité / Privacy policy</title>
+<link rel="icon" href="../logo/favicon.png">
+<style>
+ body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:760px;margin:0 auto;padding:24px 18px 60px;line-height:1.55;color:#1d2433;background:#fff}
+ header{display:flex;align-items:center;gap:12px}
+ header img{width:44px;height:44px}
+ h1{font-size:1.5em;margin:0}
+ h2{font-size:1.1em;margin-top:1.8em;color:#2f5fd0}
+ nav{margin:14px 0 6px;font-size:.95em}
+ nav a{color:#2f5fd0;margin-right:14px}
+ .maj{color:#6b7385;font-size:.9em}
+ table{border-collapse:collapse;width:100%;font-size:.93em}
+ td,th{border:1px solid #dde2ec;padding:6px 8px;text-align:left;vertical-align:top}
+ th{background:#f3f6fb}
+ hr{margin:48px 0;border:0;border-top:2px solid #dde2ec}
+ .box{background:#f3f6fb;border-radius:10px;padding:10px 14px}
+</style>
+</head>
+<body>
+<header><img src="../logo/logo.svg" alt=""><h1>ListUp</h1></header>
+<nav><a href="#fr">Français</a><a href="#en">English</a></nav>
+
+<section id="fr" lang="fr">
+<h1>Politique de confidentialité</h1>
+<p class="maj">Dernière mise à jour : 18 décembre 2026</p>
+
+<div class="box">En bref : ListUp n'a <b>pas de compte</b>, <b>pas de serveur à nous</b>, <b>pas de publicité</b> et <b>pas de statistiques d'utilisation</b>. Vos listes restent sur vos appareils et sur ceux des personnes avec qui vous les partagez. Quand elles passent par Internet, elles sont <b>chiffrées</b>.</div>
+
+<h2>1. Qui sommes-nous</h2>
+<p>ListUp est une application de listes partagées (courses, tâches, actions, notes) éditée par <b>Blue White Flag</b>. Contact : <a href="mailto:bluewhiteflag48@gmail.com">bluewhiteflag48@gmail.com</a>.</p>
+
+<h2>2. Ce que nous ne collectons pas</h2>
+<p>Nous ne recevons aucune de vos données : pas de compte, pas d'adresse e-mail, pas de numéro de téléphone, pas de contacts, pas de position, pas d'identifiant publicitaire, pas de statistiques ni de rapports d'erreur. Nous ne vendons et ne partageons aucune donnée.</p>
+
+<h2>3. Données gardées sur votre appareil</h2>
+<p>Vos listes, éléments, notes, prix, photos, cartes de fidélité, messages et le prénom que vous choisissez sont enregistrés dans l'appli, sur votre téléphone (ou dans le navigateur pour la version PC). Le prénom et le contenu d'une liste partagée sont visibles par les participants de cette liste.</p>
+
+<h2>4. Synchronisation entre participants</h2>
+<p>ListUp synchronise une liste directement d'appareil à appareil, sans serveur central :</p>
+<table>
+<tr><th>Moyen</th><th>Ce qui circule</th></tr>
+<tr><td>À proximité (Bluetooth, Wi-Fi, service Nearby de Google Play)</td><td>Les modifications de la liste, d'appareil à appareil. Android exige l'autorisation « Position » ou « Appareils à proximité » pour trouver les téléphones voisins ; ListUp <b>ne lit pas</b> et ne garde pas votre position.</td></tr>
+<tr><td>Internet direct (WebRTC)</td><td>Les modifications, chiffrées, entre deux appareils. Des serveurs STUN de Google servent seulement à établir la connexion et voient votre adresse IP.</td></tr>
+<tr><td>Relais Nostr publics (relay.damus.io, nos.lol, relay.primal.net) et serveurs de fichiers Blossom (photos)</td><td>Les modifications et les photos, <b>chiffrées (AES-GCM) avec une clé propre à chaque liste</b>, connue seulement des participants. Ces relais ne peuvent pas lire le contenu ; ils voient votre adresse IP et des données chiffrées, conservées selon leurs propres règles.</td></tr>
+</table>
+
+<h2>5. Caméra</h2>
+<p>La caméra sert à scanner des codes-barres, des tickets de caisse et des cartes de fidélité, et à prendre des photos d'éléments. Les images sont traitées <b>sur votre téléphone</b> (lecture de texte par Google ML Kit, hors ligne) et ne nous sont pas envoyées.</p>
+
+<h2>6. Services consultés pour vous</h2>
+<ul>
+<li><b>Recherche de produit</b> : quand vous scannez un code-barres, ce code (et lui seul) est envoyé à Open Food Facts, puis à UPCitemdb si besoin, pour trouver le nom du produit.</li>
+<li><b>Logos des magasins</b> : le nom de domaine du magasin (ex. carrefour.fr) est envoyé à DuckDuckGo pour afficher son icône.</li>
+</ul>
+<p>Ces services voient votre adresse IP, comme pour toute page web.</p>
+
+<h2>7. Achat de ListUp Pro</h2>
+<p>L'achat se fait par Google Play. Le paiement est traité par Google selon sa propre politique de confidentialité ; nous ne recevons ni vos coordonnées ni vos moyens de paiement, seulement la confirmation que l'achat est actif.</p>
+
+<h2>8. Sauvegarde</h2>
+<p>La sauvegarde crée un fichier chiffré par le mot de passe que vous choisissez, à l'endroit que vous choisissez. Nous n'y avons pas accès. Sans ce mot de passe, le fichier ne peut pas être lu.</p>
+
+<h2>9. Supprimer vos données</h2>
+<p>Comme il n'y a pas de compte, il n'y a rien à supprimer chez nous. Pour supprimer vos données :</p>
+<ul>
+<li>supprimez une liste ou un élément dans l'appli (puis videz la poubelle), ou</li>
+<li>désinstallez ListUp (ou effacez les données de l'appli dans les réglages Android).</li>
+</ul>
+<p>Les participants d'une liste partagée gardent leur propre copie sur leurs appareils. Les données chiffrées laissées sur les relais sont illisibles et sont effacées par ces relais selon leurs propres règles. Pour toute question : <a href="mailto:bluewhiteflag48@gmail.com">bluewhiteflag48@gmail.com</a>.</p>
+
+<h2>10. Enfants</h2>
+<p>ListUp ne s'adresse pas spécialement aux enfants de moins de 13 ans et ne collecte sciemment aucune donnée les concernant.</p>
+
+<h2>11. Modifications</h2>
+<p>Cette page peut évoluer ; la date en haut indique la dernière version.</p>
+</section>
+
+<hr>
+
+<section id="en" lang="en">
+<h1>Privacy policy</h1>
+<p class="maj">Last updated: December 18, 2026</p>
+
+<div class="box">In short: ListUp has <b>no account</b>, <b>no server of our own</b>, <b>no ads</b> and <b>no usage analytics</b>. Your lists stay on your devices and on those of the people you share them with. When they travel over the Internet, they are <b>encrypted</b>.</div>
+
+<h2>1. Who we are</h2>
+<p>ListUp is a shared-list app (shopping, to-do, actions, notes) published by <b>Blue White Flag</b>. Contact: <a href="mailto:bluewhiteflag48@gmail.com">bluewhiteflag48@gmail.com</a>.</p>
+
+<h2>2. What we do not collect</h2>
+<p>We receive none of your data: no account, no email address, no phone number, no contacts, no location, no advertising ID, no analytics or crash reports. We do not sell or share any data.</p>
+
+<h2>3. Data kept on your device</h2>
+<p>Your lists, items, notes, prices, photos, loyalty cards, messages and the first name you choose are stored in the app on your phone (or in the browser for the PC version). The first name and the content of a shared list are visible to that list's participants.</p>
+
+<h2>4. Sync between participants</h2>
+<p>ListUp syncs a list directly from device to device, without a central server:</p>
+<table>
+<tr><th>Channel</th><th>What travels</th></tr>
+<tr><td>Nearby (Bluetooth, Wi-Fi, Google Play Nearby service)</td><td>List changes, device to device. Android requires the "Location" or "Nearby devices" permission to find nearby phones; ListUp <b>does not read</b> or keep your location.</td></tr>
+<tr><td>Direct Internet (WebRTC)</td><td>Encrypted changes between two devices. Google STUN servers are only used to set up the connection and see your IP address.</td></tr>
+<tr><td>Public Nostr relays (relay.damus.io, nos.lol, relay.primal.net) and Blossom file servers (photos)</td><td>Changes and photos, <b>encrypted (AES-GCM) with a key specific to each list</b>, known only to its participants. These relays cannot read the content; they see your IP address and encrypted data, kept according to their own rules.</td></tr>
+</table>
+
+<h2>5. Camera</h2>
+<p>The camera is used to scan barcodes, receipts and loyalty cards, and to take photos of items. Images are processed <b>on your phone</b> (text recognition by Google ML Kit, offline) and are not sent to us.</p>
+
+<h2>6. Services queried on your behalf</h2>
+<ul>
+<li><b>Product lookup</b>: when you scan a barcode, that code (and only that code) is sent to Open Food Facts, then to UPCitemdb if needed, to find the product name.</li>
+<li><b>Store logos</b>: the store's domain name (e.g. carrefour.fr) is sent to DuckDuckGo to display its icon.</li>
+</ul>
+<p>These services see your IP address, as with any web page.</p>
+
+<h2>7. ListUp Pro purchase</h2>
+<p>Purchases go through Google Play. Payment is handled by Google under its own privacy policy; we receive neither your details nor your payment method, only confirmation that the purchase is active.</p>
+
+<h2>8. Backup</h2>
+<p>Backup creates a file encrypted with the password you choose, saved where you choose. We have no access to it. Without that password, the file cannot be read.</p>
+
+<h2>9. Deleting your data</h2>
+<p>Since there is no account, there is nothing to delete on our side. To delete your data:</p>
+<ul>
+<li>delete a list or item in the app (then empty the trash), or</li>
+<li>uninstall ListUp (or clear the app's data in Android settings).</li>
+</ul>
+<p>Participants of a shared list keep their own copy on their devices. Encrypted data left on relays is unreadable and is erased by those relays under their own rules. Any question: <a href="mailto:bluewhiteflag48@gmail.com">bluewhiteflag48@gmail.com</a>.</p>
+
+<h2>10. Children</h2>
+<p>ListUp is not specifically aimed at children under 13 and does not knowingly collect any data about them.</p>
+
+<h2>11. Changes</h2>
+<p>This page may change; the date at the top shows the latest version.</p>
+</section>
+</body>
+</html>

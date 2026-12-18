@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Liste de courses partagée</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2E6B3A}a:hover{color:#1F4D29}
+input:focus-visible,button:focus-visible{outline:2px solid #2E6B3A;outline-offset:2px}
+input::placeholder{color:#6B7268}
+@keyframes scanline{0%{top:12%}50%{top:84%}100%{top:12%}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F6F7F3; font-family: Inter, system-ui, sans-serif; color: #1B1F1A; position: relative; overflow: hidden">
+
+  <header style="padding: 52px 16px 12px; background: #FFFFFF; border-bottom: 1px solid #E3E6DF; display: flex; align-items: center; gap: 10px">
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+      <p style="margin: 0; font-size: 12px; font-weight: 600; color: #586055; text-transform: uppercase; letter-spacing: 0.06em">{{stepLabel}}</p>
+      <h1 style="margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.01em">{{title}}</h1>
+      <p style="margin: 0; font-size: 12px; color: #586055; display: flex; align-items: center; gap: 6px">
+        <span style="width: 8px; height: 8px; border-radius: 4px; background: #2E8B47; flex-shrink: 0"></span>
+        <span>{{listName}} · Sophie connectée · à jour à {{syncAt}}</span>
+      </p>
+    </div>
+    <button onClick="{{openChat}}" aria-label="{{chatButtonLabel}}" style="width: 44px; height: 44px; border: 1px solid #D5DAD1; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: #1F5FA8; padding: 0; position: relative; flex-shrink: 0">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M10 9.2a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2"></path><path d="M12 14.3v.1"></path></svg>
+      <sc-if value="{{hasUnread}}" hint-placeholder-val="{{ true }}">
+        <span style="position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 10px; background: #C2410C; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 5px; box-sizing: border-box">{{unread}}</span>
+      </sc-if>
+    </button>
+  </header>
+
+  <main style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+
+    <!-- 1. Préparer la liste -->
+    <sc-if value="{{isPrep}}" hint-placeholder-val="{{ true }}">
+      <section style="display: flex; flex-direction: column; gap: 8px">
+        <h2 style="margin: 0 4px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #586055">Partir de…</h2>
+        <sc-for list="{{starts}}" as="st" hint-placeholder-count="3">
+          <button onClick="{{st.pick}}" aria-pressed="{{st.pressed}}" style="{{st.style}}">
+            <span style="font-size: 15px; font-weight: 700">{{st.label}}</span>
+            <span style="font-size: 13px; color: #586055">{{st.hint}}</span>
+          </button>
+        </sc-for>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #E3E6DF; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+        <sc-if value="{{renaming}}" hint-placeholder-val="{{ false }}">
+          <form onSubmit="{{saveName}}" style="display: flex; gap: 8px">
+            <label for="nom-liste" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Nom de la liste</label>
+            <input id="nom-liste" value="{{nameDraft}}" onChange="{{onNameDraft}}" autocomplete="off" style="flex: 1; min-width: 0; height: 44px; box-sizing: border-box; border: 1px solid #2E6B3A; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 16px; color: #1B1F1A; background: #FFFFFF">
+            <button type="submit" style="height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #2E6B3A; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600">OK</button>
+          </form>
+        </sc-if>
+        <sc-if value="{{notRenaming}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; align-items: center; gap: 8px">
+            <span style="flex: 1; min-width: 0; font-size: 17px; font-weight: 700">{{listName}}</span>
+            <button onClick="{{startRename}}" style="height: 40px; padding: 0 12px; border: 1px solid #C9CFC4; border-radius: 10px; background: #FFFFFF; color: #3C4339; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>Renommer</button>
+          </div>
+        </sc-if>
+      </section>
+      <form onSubmit="{{onAdd}}" style="background: #FFFFFF; border: 1px solid #E3E6DF; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <label for="nouvel-article" style="font-size: 13px; font-weight: 600; color: #586055">Ajouter un produit</label>
+          <button type="button" onClick="{{startScan}}" style="height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: #1B1F1A; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"></path></svg>Scanner</button>
+        </div>
+        <input id="nouvel-article" value="{{draftName}}" onChange="{{onName}}" placeholder="Ex. bouteilles d'eau" autocomplete="off" style="height: 48px; box-sizing: border-box; border: 1px solid #C9CFC4; border-radius: 12px; padding: 0 14px; font: inherit; font-size: 16px; color: #1B1F1A; background: #FFFFFF">
+        <div style="display: flex; gap: 8px; align-items: center">
+          <label for="quantite" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Quantité</label>
+          <input id="quantite" type="number" inputmode="decimal" min="0" value="{{draftQty}}" onChange="{{onQty}}" placeholder="Qté" style="width: 72px; height: 48px; box-sizing: border-box; border: 1px solid #C9CFC4; border-radius: 12px; padding: 0 8px; font: inherit; font-size: 16px; color: #1B1F1A; background: #FFFFFF; text-align: center">
+          <div role="group" aria-label="Unité" style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: #EEF0EB; border-radius: 12px; padding: 4px">
+            <sc-for list="{{draftUnits}}" as="u" hint-placeholder-count="3">
+              <button type="button" onClick="{{u.pick}}" aria-pressed="{{u.pressed}}" style="{{u.style}}">{{u.label}}</button>
+            </sc-for>
+          </div>
+          <button type="submit" aria-label="Ajouter à la liste" style="width: 48px; height: 48px; border: 0; border-radius: 12px; background: #2E6B3A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; padding: 0">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          </button>
+        </div>
+      </form>
+      <h2 style="margin: 4px 4px 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #586055">Dans la liste · {{allCount}}</h2>
+      <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; background: #FFFFFF; border-radius: 14px; border: 1px solid #E3E6DF; overflow: hidden">
+        <sc-for list="{{allItems}}" as="item" hint-placeholder-count="5">
+          <li style="display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-bottom: 1px solid #EEF0EB; min-height: 56px">
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 16px; font-weight: 500">{{item.name}}</span>
+              <span style="font-size: 13px; font-weight: 600; color: #4A5247">{{item.detail}}</span>
+            </span>
+            <button onClick="{{item.edit}}" aria-label="{{item.editLabel}}" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #3C4339; padding: 0; display: flex; align-items: center; justify-content: center">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>
+            </button>
+          </li>
+        </sc-for>
+      </ul>
+      <button onClick="{{goShare}}" style="height: 52px; flex-shrink: 0; border: 0; border-radius: 14px; background: #2E6B3A; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 700">Liste prête : la partager</button>
+    </sc-if>
+
+    <!-- 2. Partager -->
+    <sc-if value="{{isShare}}" hint-placeholder-val="{{ false }}">
+      <section style="background: #FFFFFF; border: 1px solid #E3E6DF; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+        <h2 style="margin: 0 0 6px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #586055">Participants · {{memberCount}}</h2>
+        <sc-for list="{{members}}" as="m" hint-placeholder-count="2">
+          <div style="display: flex; align-items: center; gap: 12px; min-height: 48px">
+            <span style="{{m.avatarStyle}}">{{m.initial}}</span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 16px; font-weight: 600">{{m.name}}</span>
+              <span style="font-size: 13px; color: #586055">{{m.status}}</span>
+            </span>
+          </div>
+        </sc-for>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #E3E6DF; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #586055">Message WhatsApp</h2>
+        <div style="background: #E7F6E9; border-radius: 12px 12px 4px 12px; padding: 12px 14px; font-size: 15px; line-height: 1.45; align-self: flex-end; max-width: 92%; display: flex; flex-direction: column; gap: 6px">
+          <span>Rejoins ma liste de courses « {{listName}} » :</span>
+          <span style="color: #1F5FA8; text-decoration: underline; word-break: break-all">https://bluewhiteflag.github.io/rejoindre#k7Q2…</span>
+        </div>
+        <p style="margin: 0; font-size: 13px; color: #586055; line-height: 1.45">Le lien ouvre directement l'appli, ou propose de l'installer.</p>
+      </section>
+      <sc-if value="{{hasInvited}}" hint-placeholder-val="{{ false }}">
+        <p role="status" style="margin: 0; padding: 12px 14px; border-radius: 12px; background: #F1F7F2; color: #1F4D29; font-size: 14px; font-weight: 600">WhatsApp s'ouvre avec le message prêt : choisissez la personne ou le groupe.</p>
+      </sc-if>
+      <button onClick="{{invite}}" style="height: 52px; flex-shrink: 0; border: 0; border-radius: 14px; background: #1E7A45; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"></path><path d="M9.5 9.5c0 2.5 2.5 5 5 5l1-1.5-2-1-1 .8a3.5 3.5 0 0 1-1.8-1.8l.8-1-1-2z"></path></svg>
+        Inviter par WhatsApp</button>
+      <button onClick="{{goShop}}" style="height: 48px; flex-shrink: 0; border: 1px solid #2E6B3A; border-radius: 14px; background: #FFFFFF; color: #2E6B3A; font: inherit; font-size: 15px; font-weight: 700">Aller faire les courses</button>
+    </sc-if>
+
+    <!-- 3. Courses -->
+    <sc-if value="{{isShop}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; color: #586055">{{cartCount}} au caddie · {{laterCount}} reporté(s) · {{todoCount}} à prendre</span>
+        <div style="height: 6px; border-radius: 3px; background: #E3E6DF; overflow: hidden; display: flex">
+          <div style="{{cartBarStyle}}"></div>
+          <div style="{{laterBarStyle}}"></div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px; font-size: 12px; color: #586055">
+        <span style="display: flex; align-items: center; gap: 4px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A4510B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"></path><path d="M20 4v4h-4"></path><path d="M12 8v4l3 2"></path></svg>reporter</span>
+        <span>appui sur le nom : modifier</span>
+        <span style="display: flex; align-items: center; gap: 4px">au caddie<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2E6B3A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"></path><circle cx="9.5" cy="20" r="1.4"></circle><circle cx="17" cy="20" r="1.4"></circle><path d="M13.5 3v6.5M11 7l2.5 2.5L16 7"></path></svg></span>
+      </div>
+      <sc-if value="{{allHandled}}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 18px; text-align: center; background: #FFFFFF; border-radius: 14px; border: 1px solid #E3E6DF; display: flex; flex-direction: column; gap: 12px; align-items: center">
+          <p style="margin: 0; font-size: 15px; color: #2E6B3A; font-weight: 600">Plus rien à prendre ici, direction la caisse.</p>
+          <button onClick="{{goTicket}}" style="height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: #2E6B3A; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600">Photographier le ticket</button>
+        </div>
+      </sc-if>
+      <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; background: #FFFFFF; border-radius: 14px; border: 1px solid #E3E6DF; overflow: hidden">
+        <sc-for list="{{todo}}" as="item" hint-placeholder-count="5">
+          <li style="display: flex; align-items: center; gap: 10px; padding: 6px; border-bottom: 1px solid #EEF0EB; min-height: 60px">
+            <button onClick="{{item.postpone}}" aria-label="{{item.postponeLabel}}" style="width: 48px; height: 48px; flex-shrink: 0; border: 1px solid #E8C9AE; border-radius: 12px; background: #FDF6EF; color: #A4510B; padding: 0; display: flex; align-items: center; justify-content: center">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"></path><path d="M20 4v4h-4"></path><path d="M12 8v4l3 2"></path></svg>
+            </button>
+            <button onClick="{{item.edit}}" aria-label="{{item.editLabel}}" style="flex: 1; min-width: 0; min-height: 48px; border: 0; background: transparent; padding: 0 4px; font: inherit; color: #1B1F1A; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 3px">
+              <span style="font-size: 16px; font-weight: 500">{{item.name}}</span>
+              <span style="font-size: 13px; font-weight: 600; color: #4A5247">{{item.detail}}</span>
+            </button>
+            <button onClick="{{item.toCart}}" aria-label="{{item.cartLabel}}" style="width: 56px; height: 48px; flex-shrink: 0; border: 0; border-radius: 12px; background: #2E6B3A; color: #FFFFFF; padding: 0; display: flex; align-items: center; justify-content: center">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"></path><circle cx="9.5" cy="20" r="1.4"></circle><circle cx="17" cy="20" r="1.4"></circle><path d="M13.5 3v6.5M11 7l2.5 2.5L16 7"></path></svg>
+            </button>
+          </li>
+        </sc-for>
+      </ul>
+      <button onClick="{{newItem}}" style="height: 48px; flex-shrink: 0; border: 1px dashed #8A9286; border-radius: 14px; background: #FFFFFF; color: #2E6B3A; font: inherit; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Ajouter un produit</button>
+    </sc-if>
+
+    <!-- 4. Caddie -->
+    <sc-if value="{{isCart}}" hint-placeholder-val="{{ false }}">
+      <sc-if value="{{cartEmpty}}" hint-placeholder-val="{{ false }}">
+        <p style="margin: 0; padding: 24px; text-align: center; color: #586055; font-size: 15px; background: #FFFFFF; border-radius: 14px; border: 1px solid #E3E6DF">Rien dans le caddie pour l'instant.</p>
+      </sc-if>
+      <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; background: #FFFFFF; border-radius: 14px; border: 1px solid #E3E6DF; overflow: hidden">
+        <sc-for list="{{cart}}" as="item" hint-placeholder-count="3">
+          <li style="display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-bottom: 1px solid #EEF0EB; min-height: 56px">
+            <span style="{{item.iconStyle}}">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"></path><circle cx="9.5" cy="20" r="1.4"></circle><circle cx="17" cy="20" r="1.4"></circle><path d="M13.5 3v6.5M11 7l2.5 2.5L16 7"></path></svg>
+            </span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 16px; font-weight: 500">{{item.name}} · {{item.detail}}</span>
+              <span style="{{item.byStyle}}">{{item.byLabel}}</span>
+            </span>
+            <button onClick="{{item.undo}}" aria-label="{{item.undoLabel}}" style="height: 44px; padding: 0 10px; border: 0; border-radius: 12px; background: transparent; color: #586055; font: inherit; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 4px">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg>Ressortir</button>
+          </li>
+        </sc-for>
+      </ul>
+    </sc-if>
+
+    <!-- 5. Reportés -->
+    <sc-if value="{{isLater}}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 0 4px; font-size: 14px; color: #586055; line-height: 1.45">Produits pas trouvés dans ce magasin. Ils serviront de base à la prochaine liste (« Seulement les produits manquants »).</p>
+      <sc-if value="{{laterEmpty}}" hint-placeholder-val="{{ false }}">
+        <p style="margin: 0; padding: 24px; text-align: center; color: #586055; font-size: 15px; background: #FFFFFF; border-radius: 14px; border: 1px solid #E3E6DF">Aucun produit reporté.</p>
+      </sc-if>
+      <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; background: #FFFFFF; border-radius: 14px; border: 1px solid #E3E6DF; overflow: hidden">
+        <sc-for list="{{later}}" as="item" hint-placeholder-count="2">
+          <li style="display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-bottom: 1px solid #EEF0EB; min-height: 56px">
+            <span style="width: 32px; height: 32px; border-radius: 9px; background: #FDF6EF; border: 1px solid #E8C9AE; box-sizing: border-box; display: flex; align-items: center; justify-content: center; color: #A4510B; flex-shrink: 0">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"></path><path d="M20 4v4h-4"></path><path d="M12 8v4l3 2"></path></svg>
+            </span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 16px; font-weight: 500">{{item.name}} · {{item.detail}}</span>
+              <span style="font-size: 13px; font-weight: 600; color: #A4510B">{{item.byLabel}}</span>
+            </span>
+            <button onClick="{{item.undo}}" aria-label="{{item.undoLabel}}" style="height: 44px; padding: 0 10px; border: 0; border-radius: 12px; background: transparent; color: #586055; font: inherit; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 4px">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg>Remettre</button>
+          </li>
+        </sc-for>
+      </ul>
+    </sc-if>
+
+    <!-- 6. Ticket de caisse -->
+    <sc-if value="{{isTicket}}" hint-placeholder-val="{{ false }}">
+      <div aria-hidden="true" style="height: 300px; flex-shrink: 0; border-radius: 16px; background: #22261F; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center">
+        <div style="width: 150px; height: 240px; background: #F4F1E8; border-radius: 4px; transform: rotate(-3deg); padding: 14px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 7px">
+          <div style="height: 8px; width: 70%; background: #B9B4A6; border-radius: 2px; align-self: center"></div>
+          <div style="height: 5px; width: 90%; background: #D3CEC0; border-radius: 2px"></div>
+          <div style="height: 5px; width: 80%; background: #D3CEC0; border-radius: 2px"></div>
+          <div style="height: 5px; width: 85%; background: #D3CEC0; border-radius: 2px"></div>
+          <div style="height: 5px; width: 60%; background: #D3CEC0; border-radius: 2px"></div>
+          <div style="height: 5px; width: 75%; background: #D3CEC0; border-radius: 2px"></div>
+          <div style="height: 5px; width: 90%; background: #D3CEC0; border-radius: 2px"></div>
+          <div style="height: 8px; width: 50%; background: #B9B4A6; border-radius: 2px; align-self: flex-end; margin-top: 8px"></div>
+        </div>
+        <div style="position: absolute; inset: 24px; border: 2px dashed rgba(255,255,255,0.55); border-radius: 12px"></div>
+      </div>
+      <button onClick="{{takePhoto}}" style="height: 52px; flex-shrink: 0; border: 0; border-radius: 14px; background: #2E6B3A; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+        Photographier le ticket</button>
+      <p style="margin: 0 4px; font-size: 13px; color: #586055">Ce qu'on fera des photos sera décidé plus tard.</p>
+      <h2 style="margin: 4px 4px 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #586055">Photos de cette liste · {{photoCount}}</h2>
+      <sc-for list="{{photos}}" as="ph" hint-placeholder-count="1">
+        <div style="display: flex; align-items: center; gap: 12px; background: #FFFFFF; border: 1px solid #E3E6DF; border-radius: 14px; padding: 10px 14px">
+          <span aria-hidden="true" style="width: 36px; height: 48px; border-radius: 4px; background: #F4F1E8; border: 1px solid #D3CEC0; flex-shrink: 0"></span>
+          <span style="display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 15px; font-weight: 600">Ticket de caisse</span>
+            <span style="font-size: 13px; color: #586055">{{ph.label}}</span>
+          </span>
+        </div>
+      </sc-for>
+      <button onClick="{{finish}}" style="height: 48px; flex-shrink: 0; border: 1px solid #2E6B3A; border-radius: 14px; background: #FFFFFF; color: #2E6B3A; font: inherit; font-size: 15px; font-weight: 700">Terminer les courses</button>
+    </sc-if>
+    <div style="height: 4px; flex-shrink: 0"></div>
+  </main>
+
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 100px; background: #1F5FA8; color: #FFFFFF; border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 500; box-shadow: 0 6px 20px rgba(20,30,20,0.18); z-index: 5">{{toast}}</div>
+  </sc-if>
+
+  <nav aria-label="Étapes" style="background: #FFFFFF; border-top: 1px solid #E3E6DF; padding: 6px 4px 22px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px">
+    <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="6">
+      <button onClick="{{tb.go}}" aria-current="{{tb.current}}" style="{{tb.style}}">
+        <span style="position: relative; display: flex">
+          <sc-if value="{{tb.isPrep}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><path d="M4 6h.01M4 12h.01M4 18h.01"></path></svg></sc-if>
+          <sc-if value="{{tb.isShare}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5"></path><path d="M19 8v6M16 11h6"></path></svg></sc-if>
+          <sc-if value="{{tb.isShop}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8.5 12l2.5 2.5 5-5"></path></svg></sc-if>
+          <sc-if value="{{tb.isCart}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"></path><circle cx="9.5" cy="20" r="1.4"></circle><circle cx="17" cy="20" r="1.4"></circle></svg></sc-if>
+          <sc-if value="{{tb.isLater}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"></path><path d="M20 4v4h-4"></path><path d="M12 8v4l3 2"></path></svg></sc-if>
+          <sc-if value="{{tb.isTicket}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg></sc-if>
+          <sc-if value="{{tb.hasBadge}}" hint-placeholder-val="{{ false }}">
+            <span style="position: absolute; top: -6px; right: -12px; min-width: 18px; height: 18px; border-radius: 9px; background: #3C4339; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 4px; box-sizing: border-box">{{tb.badge}}</span>
+          </sc-if>
+        </span>
+        <span>{{tb.label}}</span>
+      </button>
+    </sc-for>
+  </nav>
+
+  <!-- Feuille : ajouter / modifier un produit -->
+  <sc-if value="{{editOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(20,25,20,0.45); display: flex; align-items: flex-end; z-index: 20">
+      <form onSubmit="{{saveEdit}}" aria-label="{{editTitle}}" style="width: 100%; background: #FFFFFF; border-radius: 20px 20px 0 0; padding: 20px 20px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700">{{editTitle}}</h2>
+        <label for="edit-nom" style="font-size: 13px; font-weight: 600; color: #586055">Produit</label>
+        <input id="edit-nom" value="{{editName}}" onChange="{{onEditName}}" autocomplete="off" style="height: 48px; box-sizing: border-box; border: 1px solid #C9CFC4; border-radius: 12px; padding: 0 14px; font: inherit; font-size: 16px; color: #1B1F1A; background: #FFFFFF; margin-top: -6px">
+        <label for="edit-marque" style="font-size: 13px; font-weight: 600; color: #586055">Marque (facultatif)</label>
+        <input id="edit-marque" value="{{editBrand}}" onChange="{{onEditBrand}}" autocomplete="off" style="height: 48px; box-sizing: border-box; border: 1px solid #C9CFC4; border-radius: 12px; padding: 0 14px; font: inherit; font-size: 16px; color: #1B1F1A; background: #FFFFFF; margin-top: -6px">
+        <div style="display: flex; gap: 8px; align-items: center">
+          <label for="edit-qte" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Quantité</label>
+          <input id="edit-qte" type="number" inputmode="decimal" min="0" value="{{editQty}}" onChange="{{onEditQty}}" style="width: 84px; height: 48px; box-sizing: border-box; border: 1px solid #C9CFC4; border-radius: 12px; padding: 0 8px; font: inherit; font-size: 16px; color: #1B1F1A; background: #FFFFFF; text-align: center">
+          <div role="group" aria-label="Unité" style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: #EEF0EB; border-radius: 12px; padding: 4px">
+            <sc-for list="{{editUnits}}" as="u" hint-placeholder-count="3">
+              <button type="button" onClick="{{u.pick}}" aria-pressed="{{u.pressed}}" style="{{u.style}}">{{u.label}}</button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: flex; gap: 10px; margin-top: 6px">
+          <sc-if value="{{canDelete}}" hint-placeholder-val="{{ true }}">
+            <button type="button" onClick="{{deleteEdit}}" style="height: 48px; padding: 0 16px; border: 1px solid #B42318; border-radius: 12px; background: #FFFFFF; color: #B42318; font: inherit; font-size: 15px; font-weight: 600">Supprimer</button>
+          </sc-if>
+          <button type="button" onClick="{{cancelEdit}}" style="flex: 1; height: 48px; border: 1px solid #C9CFC4; border-radius: 12px; background: #FFFFFF; color: #3C4339; font: inherit; font-size: 15px; font-weight: 600">Annuler</button>
+          <button type="submit" style="flex: 1; height: 48px; border: 0; border-radius: 12px; background: #2E6B3A; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </sc-if>
+
+  <!-- Feuille : scan du code-barres -->
+  <sc-if value="{{scanOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: #111410; display: flex; flex-direction: column; z-index: 20; color: #FFFFFF">
+      <div style="padding: 56px 16px 12px; display: flex; align-items: center; justify-content: space-between">
+        <span style="font-size: 18px; font-weight: 700">Scanner un produit</span>
+        <button onClick="{{closeScan}}" style="height: 44px; padding: 0 14px; border: 1px solid rgba(255,255,255,0.4); border-radius: 12px; background: transparent; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600">Fermer</button>
+      </div>
+      <div style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px">
+        <div aria-hidden="true" style="width: 280px; height: 180px; position: relative; border-radius: 14px; background: #2A2F27; display: flex; align-items: center; justify-content: center">
+          <div style="display: flex; gap: 3px; align-items: stretch; height: 90px">
+            <span style="width: 3px; background: #E8E8E0"></span><span style="width: 6px; background: #E8E8E0"></span><span style="width: 2px; background: #E8E8E0"></span><span style="width: 4px; background: #E8E8E0"></span><span style="width: 2px; background: #E8E8E0"></span><span style="width: 7px; background: #E8E8E0"></span><span style="width: 3px; background: #E8E8E0"></span><span style="width: 2px; background: #E8E8E0"></span><span style="width: 5px; background: #E8E8E0"></span><span style="width: 3px; background: #E8E8E0"></span><span style="width: 6px; background: #E8E8E0"></span><span style="width: 2px; background: #E8E8E0"></span><span style="width: 4px; background: #E8E8E0"></span><span style="width: 3px; background: #E8E8E0"></span>
+          </div>
+          <div style="position: absolute; left: 16px; right: 16px; height: 2px; background: #FF5A3C; animation: scanline 1.6s ease-in-out infinite"></div>
+          <div style="position: absolute; inset: 0; border: 2px solid rgba(255,255,255,0.7); border-radius: 14px"></div>
+        </div>
+      </div>
+      <sc-if value="{{scanSearching}}" hint-placeholder-val="{{ true }}">
+        <p role="status" style="margin: 0; padding: 0 24px 40px; text-align: center; font-size: 15px; color: #D5DAD1">Visez le code-barres… recherche dans Open Food Facts</p>
+      </sc-if>
+      <sc-if value="{{scanFound}}" hint-placeholder-val="{{ false }}">
+        <div style="margin: 0 16px 32px; background: #FFFFFF; color: #1B1F1A; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; gap: 12px; align-items: center">
+            <span aria-hidden="true" style="width: 56px; height: 56px; border-radius: 10px; background: #5B3A24; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #F4E3C9; font-size: 11px; font-weight: 700">CAFÉ</span>
+            <span style="display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 16px; font-weight: 700">Café moulu</span>
+              <span style="font-size: 14px; color: #3C4339">Marque du magasin · 250 g</span>
+              <span style="font-size: 12px; color: #586055">Données : Open Food Facts</span>
+            </span>
+          </div>
+          <button onClick="{{addScanned}}" style="height: 48px; border: 0; border-radius: 12px; background: #2E6B3A; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 700">Ajouter à la liste</button>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <!-- Feuille : questions à tous -->
+  <sc-if value="{{chatOpen}}" hint-placeholder-val="{{ false }}">
+    <section aria-label="Questions à tous" style="position: absolute; inset: 0; background: #F6F7F3; display: flex; flex-direction: column; z-index: 20">
+      <div style="padding: 52px 16px 12px; background: #FFFFFF; border-bottom: 1px solid #E3E6DF; display: flex; align-items: center; gap: 8px">
+        <button onClick="{{closeChat}}" aria-label="Fermer les questions" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; display: flex; align-items: center; justify-content: center; color: #1B1F1A; padding: 0">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+        </button>
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <h2 style="margin: 0; font-size: 19px; font-weight: 700">Questions à tous</h2>
+          <p style="margin: 0; font-size: 12px; color: #586055">Envoyé à tous les participants · tout le monde peut répondre</p>
+        </div>
+      </div>
+      <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
+        <sc-for list="{{threads}}" as="t" hint-placeholder-count="2">
+          <article style="background: #FFFFFF; border: 1px solid #E3E6DF; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+            <span style="font-size: 13px; color: #586055"><span style="{{t.authorStyle}}">{{t.author}}</span> · {{t.at}}</span>
+            <p style="margin: 0; font-size: 16px; font-weight: 600">{{t.text}}</p>
+            <sc-for list="{{t.answers}}" as="a" hint-placeholder-count="1">
+              <div style="margin-left: 10px; padding-left: 12px; border-left: 2px solid #D5DAD1; display: flex; flex-direction: column; gap: 4px">
+                <span style="font-size: 13px; color: #586055"><span style="{{a.authorStyle}}">{{a.author}}</span> · {{a.at}}</span>
+                <span style="font-size: 15px">{{a.text}}</span>
+              </div>
+            </sc-for>
+            <sc-if value="{{t.replying}}" hint-placeholder-val="{{ false }}">
+              <form onSubmit="{{t.sendReply}}" style="display: flex; gap: 8px">
+                <label for="reponse" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Votre réponse</label>
+                <input id="reponse" value="{{t.replyDraft}}" onChange="{{t.onReply}}" placeholder="Votre réponse" autocomplete="off" style="flex: 1; min-width: 0; height: 44px; box-sizing: border-box; border: 1px solid #C9CFC4; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; color: #1B1F1A; background: #FFFFFF">
+                <button type="submit" style="height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #1F5FA8; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600">Envoyer</button>
+              </form>
+            </sc-if>
+            <sc-if value="{{t.notReplying}}" hint-placeholder-val="{{ true }}">
+              <button onClick="{{t.startReply}}" style="align-self: flex-start; height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: #EAF1FA; color: #1F5FA8; font: inherit; font-size: 14px; font-weight: 600">Répondre</button>
+            </sc-if>
+          </article>
+        </sc-for>
+      </div>
+      <form onSubmit="{{sendQuestion}}" style="background: #FFFFFF; border-top: 1px solid #E3E6DF; padding: 12px 16px 28px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; gap: 6px; flex-wrap: wrap">
+          <sc-for list="{{topics}}" as="tp" hint-placeholder-count="3">
+            <button type="button" onClick="{{tp.pick}}" style="height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid #C9CFC4; background: #FFFFFF; color: #3C4339; font: inherit; font-size: 13px; font-weight: 600">{{tp.label}}</button>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <label for="question" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Votre question</label>
+          <input id="question" value="{{questionDraft}}" onChange="{{onQuestion}}" placeholder="Votre question à tous" autocomplete="off" style="flex: 1; min-width: 0; height: 48px; box-sizing: border-box; border: 1px solid #C9CFC4; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 16px; color: #1B1F1A; background: #FFFFFF">
+          <button type="submit" aria-label="Envoyer la question à tous" style="width: 48px; height: 48px; border: 0; border-radius: 12px; background: #1F5FA8; color: #FFFFFF; padding: 0; display: flex; align-items: center; justify-content: center">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z"></path></svg>
+          </button>
+        </div>
+      </form>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"simulateSophie":{"editor":"boolean","default":true},"startTab":{"editor":"enum","options":["prep","share","shop","cart","later","ticket"],"default":"shop"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.prevList = [
+      { name: 'Bouteilles d’eau', qty: 6, unit: 'piece' },
+      { name: 'Lait demi-écrémé', qty: 1000, unit: 'ml' },
+      { name: 'Tomates', qty: 750, unit: 'g' },
+      { name: 'Pâtes complètes', qty: 500, unit: 'g' },
+      { name: 'Huile d’olive', qty: 750, unit: 'ml' },
+      { name: 'Yaourts nature', qty: 8, unit: 'piece' },
+      { name: 'Gruyère râpé', qty: 200, unit: 'g' },
+      { name: 'Jus d’orange', qty: 1500, unit: 'ml' },
+      { name: 'Quinoa', qty: 400, unit: 'g', missing: true },
+      { name: 'Sauce soja', qty: 250, unit: 'ml', missing: true },
+      { name: 'Lessive liquide', qty: 1, unit: 'piece', missing: true }
+    ];
+    this.state = {
+      tab: props.startTab || 'shop',
+      nextId: 100,
+      listName: 'Courses du samedi',
+      renaming: false,
+      nameDraft: '',
+      startMode: 'prev',
+      draftName: '', draftQty: '', draftUnit: 'piece',
+      editId: null, editName: '', editBrand: '', editQty: '', editUnit: 'piece',
+      scanOpen: false, scanFound: false,
+      chatOpen: false, unread: 1, questionDraft: '', replyTo: null, replyDraft: '',
+      invited: 0,
+      photos: [],
+      toast: '',
+      syncAt: '10:43',
+      items: [
+        { id: 1, name: 'Bouteilles d’eau', qty: 6, unit: 'piece', status: 'todo' },
+        { id: 2, name: 'Lait demi-écrémé', qty: 1000, unit: 'ml', status: 'todo' },
+        { id: 3, name: 'Tomates', qty: 750, unit: 'g', status: 'todo' },
+        { id: 4, name: 'Pâtes complètes', qty: 500, unit: 'g', status: 'todo' },
+        { id: 5, name: 'Huile d’olive', qty: 750, unit: 'ml', status: 'todo' },
+        { id: 6, name: 'Yaourts nature', qty: 8, unit: 'piece', status: 'todo' },
+        { id: 7, name: 'Gruyère râpé', qty: 200, unit: 'g', status: 'cart', by: 'Sophie', at: '10:38' },
+        { id: 8, name: 'Jus d’orange', qty: 1500, unit: 'ml', status: 'cart', by: 'Pascal', at: '10:41' },
+        { id: 9, name: 'Quinoa', qty: 400, unit: 'g', status: 'later', by: 'Sophie', at: '10:40' }
+      ],
+      threads: [
+        { id: 52, author: 'Sophie', at: '10:44', text: 'Les yaourts, nature ou à la vanille ?', answers: [] }
+      ]
+    };
+  }
+
+  componentDidMount() {
+    if (this.props.simulateSophie === false) return;
+    this.timers = [
+      setTimeout(() => this.remote(2, 'cart'), 8000),
+      setTimeout(() => this.remote(5, 'later'), 18000)
+    ];
+  }
+
+  componentWillUnmount() {
+    (this.timers || []).forEach(clearTimeout);
+    clearTimeout(this.toastTimer);
+    clearTimeout(this.scanTimer);
+  }
+
+  now() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  find(id) { return this.state.items.find((x) => x.id === id); }
+
+  remote(id, status) {
+    const it = this.find(id);
+    if (!it || it.status !== 'todo') return;
+    this.setStatus(id, status, 'Sophie');
+    this.showToast(status === 'cart'
+      ? 'Sophie a mis « ' + it.name + ' » dans le caddie'
+      : 'Sophie a reporté « ' + it.name + ' » : pas en rayon');
+  }
+
+  showToast(msg) {
+    clearTimeout(this.toastTimer);
+    this.setState({ toast: msg, syncAt: this.now() });
+    this.toastTimer = setTimeout(() => this.setState({ toast: '' }), 3200);
+  }
+
+  setStatus(id, status, who) {
+    const at = this.now();
+    this.setState({
+      syncAt: at,
+      items: this.state.items.map((x) => x.id !== id ? x
+        : Object.assign({}, x, status === 'todo' ? { status: 'todo', by: null, at: null } : { status: status, by: who, at: at }))
+    });
+  }
+
+  fmtNum(n) { return Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 }); }
+
+  qtyLabel(qty, unit) {
+    if (unit === 'piece') return '× ' + this.fmtNum(qty);
+    if (unit === 'g') return qty >= 1000 ? this.fmtNum(qty / 1000) + ' kg' : this.fmtNum(qty) + ' g';
+    return qty >= 1000 ? this.fmtNum(qty / 1000) + ' L' : this.fmtNum(qty) + ' ml';
+  }
+
+  detail(x) { return (x.brand ? x.brand + ' · ' : '') + this.qtyLabel(x.qty, x.unit); }
+
+  unitButtons(current, onPick) {
+    return [{ id: 'piece', label: 'pièces' }, { id: 'g', label: 'g' }, { id: 'ml', label: 'ml' }].map((u) => {
+      const on = current === u.id;
+      return {
+        label: u.label,
+        pressed: on ? 'true' : 'false',
+        style: 'height: 40px; border: 0; border-radius: 9px; font: inherit; font-size: 15px; font-weight: 600; padding: 0; ' +
+          (on ? 'background: #FFFFFF; color: #1F4D29; box-shadow: 0 1px 3px rgba(20,30,20,0.18)' : 'background: transparent; color: #4A5247'),
+        pick: () => onPick(u.id)
+      };
+    });
+  }
+
+  openEdit(x) {
+    if (!x) {
+      this.setState({ editId: 'new', editName: '', editBrand: '', editQty: '', editUnit: 'piece' });
+      return;
+    }
+    this.setState({ editId: x.id, editName: x.name, editBrand: x.brand || '', editQty: String(x.qty), editUnit: x.unit });
+  }
+
+  personStyle(name) { return 'font-weight: 700; color: ' + (name === 'Pascal' ? '#2E6B3A' : '#1F5FA8'); }
+
+  renderVals() {
+    const s = this.state;
+    const items = s.items;
+    const who = (x) => x.by === 'Pascal' ? 'vous' : x.by;
+    const tabDefs = {
+      prep: { step: 'Étape 1 sur 6', title: 'Préparer la liste', label: 'Liste' },
+      share: { step: 'Étape 2 sur 6', title: 'Partager la liste', label: 'Partager' },
+      shop: { step: 'Étape 3 sur 6', title: 'On fait les courses', label: 'Courses' },
+      cart: { step: 'Étape 4 sur 6', title: 'Dans le caddie', label: 'Caddie' },
+      later: { step: 'Étape 5 sur 6', title: 'Produits reportés', label: 'Reportés' },
+      ticket: { step: 'Étape 6 sur 6', title: 'Ticket de caisse', label: 'Ticket' }
+    };
+
+    const todoRaw = items.filter((x) => x.status === 'todo');
+    const cartRaw = items.filter((x) => x.status === 'cart');
+    const laterRaw = items.filter((x) => x.status === 'later');
+    const badges = { shop: todoRaw.length, cart: cartRaw.length, later: laterRaw.length };
+
+    const tabs = Object.keys(tabDefs).map((k) => {
+      const on = s.tab === k;
+      return {
+        label: tabDefs[k].label,
+        current: on ? 'page' : 'false',
+        isPrep: k === 'prep', isShare: k === 'share', isShop: k === 'shop', isCart: k === 'cart', isLater: k === 'later', isTicket: k === 'ticket',
+        hasBadge: !!badges[k],
+        badge: badges[k] || 0,
+        style: 'min-height: 56px; border: 0; border-radius: 12px; padding: 6px 0 4px; font: inherit; font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; ' +
+          (on ? 'background: #E6F0E7; color: #1F4D29' : 'background: transparent; color: #586055'),
+        go: () => this.setState({ tab: k })
+      };
+    });
+
+    const starts = [
+      { id: 'prev', label: 'Reprendre la liste précédente', hint: 'Courses du 22 novembre · ' + this.prevList.length + ' produits' },
+      { id: 'missing', label: 'Seulement les produits manquants', hint: this.prevList.filter((p) => p.missing).length + ' produits reportés le 22 novembre' },
+      { id: 'empty', label: 'Nouvelle liste vide', hint: 'Partir de zéro' }
+    ].map((st) => {
+      const on = s.startMode === st.id;
+      return {
+        label: st.label, hint: st.hint,
+        pressed: on ? 'true' : 'false',
+        style: 'min-height: 60px; border-radius: 12px; padding: 8px 14px; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 2px; justify-content: center; color: #1B1F1A; ' +
+          (on ? 'border: 2px solid #2E6B3A; background: #F1F7F2' : 'border: 1px solid #C9CFC4; background: #FFFFFF'),
+        pick: () => {
+          const src = st.id === 'prev' ? this.prevList : st.id === 'missing' ? this.prevList.filter((p) => p.missing) : [];
+          let id = this.state.nextId;
+          const fresh = src.map((p) => ({ id: id++, name: p.name, qty: p.qty, unit: p.unit, status: 'todo' }));
+          this.setState({ startMode: st.id, items: fresh, nextId: id, photos: [] });
+          this.showToast(fresh.length ? fresh.length + ' produits repris, tous à prendre' : 'Liste vide : ajoutez vos produits');
+        }
+      };
+    });
+
+    const mkTodo = (x) => ({
+      name: x.name,
+      detail: this.detail(x),
+      editLabel: 'Modifier ' + x.name,
+      cartLabel: 'Mettre ' + x.name + ' dans le caddie',
+      postponeLabel: 'Reporter ' + x.name + ' : pas dans ce magasin',
+      edit: () => this.openEdit(x),
+      toCart: () => this.setStatus(x.id, 'cart', 'Pascal'),
+      postpone: () => this.setStatus(x.id, 'later', 'Pascal')
+    });
+    const cart = cartRaw.map((x) => {
+      const color = x.by === 'Pascal' ? '#2E6B3A' : '#1F5FA8';
+      return {
+        name: x.name, detail: this.detail(x),
+        byLabel: 'Pris par ' + who(x) + ' · ' + x.at,
+        byStyle: 'font-size: 13px; font-weight: 600; color: ' + color,
+        iconStyle: 'width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0; background: ' + color + '; display: flex; align-items: center; justify-content: center',
+        undoLabel: 'Ressortir ' + x.name + ' du caddie',
+        undo: () => this.setStatus(x.id, 'todo')
+      };
+    });
+    const later = laterRaw.map((x) => ({
+      name: x.name, detail: this.detail(x),
+      byLabel: 'Reporté par ' + who(x) + ' · ' + x.at,
+      undoLabel: 'Remettre ' + x.name + ' à prendre',
+      undo: () => this.setStatus(x.id, 'todo')
+    }));
+    const total = items.length || 1;
+
+    const people = [
+      { name: 'Pascal (vous)', initial: 'P', color: '#2E6B3A', status: 'A créé la liste' },
+      { name: 'Sophie', initial: 'S', color: '#1F5FA8', status: 'Connectée' }
+    ];
+    if (s.invited > 0) people.push({ name: 'Invitation envoyée', initial: '?', color: '#6B7268', status: 'Apparaît dès que la personne ouvre le lien' });
+
+    const editing = s.editId !== null;
+    const isNew = s.editId === 'new';
+
+    const threads = s.threads.slice().reverse().map((t) => {
+      const replying = s.replyTo === t.id;
+      return {
+        author: t.author === 'Pascal' ? 'Vous' : t.author,
+        authorStyle: this.personStyle(t.author),
+        at: t.at, text: t.text,
+        replying: replying, notReplying: !replying,
+        replyDraft: s.replyDraft,
+        startReply: () => this.setState({ replyTo: t.id, replyDraft: '' }),
+        onReply: (e) => this.setState({ replyDraft: e.target.value }),
+        sendReply: (e) => {
+          if (e && e.preventDefault) e.preventDefault();
+          const text = s.replyDraft.trim();
+          if (!text) return;
+          this.setState({
+            replyTo: null, replyDraft: '',
+            threads: s.threads.map((x) => x.id !== t.id ? x : Object.assign({}, x, { answers: x.answers.concat([{ author: 'Pascal', at: this.now(), text: text }]) }))
+          });
+        },
+        answers: t.answers.map((a) => ({ author: a.author === 'Pascal' ? 'Vous' : a.author, authorStyle: this.personStyle(a.author), at: a.at, text: a.text }))
+      };
+    });
+
+    return {
+      stepLabel: tabDefs[s.tab].step,
+      title: tabDefs[s.tab].title,
+      listName: s.listName,
+      syncAt: s.syncAt,
+      tabs: tabs,
+      isPrep: s.tab === 'prep', isShare: s.tab === 'share', isShop: s.tab === 'shop',
+      isCart: s.tab === 'cart', isLater: s.tab === 'later', isTicket: s.tab === 'ticket',
+
+      starts: starts,
+      renaming: s.renaming, notRenaming: !s.renaming,
+      nameDraft: s.nameDraft,
+      onNameDraft: (e) => this.setState({ nameDraft: e.target.value }),
+      startRename: () => this.setState({ renaming: true, nameDraft: s.listName }),
+      saveName: (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        this.setState({ renaming: false, listName: this.state.nameDraft.trim() || this.state.listName });
+      },
+      draftName: s.draftName, draftQty: s.draftQty,
+      draftUnits: this.unitButtons(s.draftUnit, (u) => this.setState({ draftUnit: u })),
+      onName: (e) => this.setState({ draftName: e.target.value }),
+      onQty: (e) => this.setState({ draftQty: e.target.value }),
+      onAdd: (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        const name = s.draftName.trim();
+        if (!name) return;
+        const q = parseFloat(String(s.draftQty).replace(',', '.'));
+        this.setState({ items: [{ id: s.nextId, name: name, qty: q > 0 ? q : 1, unit: s.draftUnit, status: 'todo' }].concat(s.items), nextId: s.nextId + 1, draftName: '', draftQty: '', syncAt: this.now() });
+      },
+      allItems: items.map(mkTodo),
+      allCount: items.length,
+      goShare: () => this.setState({ tab: 'share' }),
+
+      members: people.map((p) => ({
+        name: p.name, initial: p.initial, status: p.status,
+        avatarStyle: 'width: 40px; height: 40px; border-radius: 20px; flex-shrink: 0; color: #FFFFFF; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; background: ' + p.color
+      })),
+      memberCount: people.length,
+      hasInvited: s.invited > 0,
+      invite: () => this.setState({ invited: s.invited + 1 }),
+      goShop: () => this.setState({ tab: 'shop' }),
+
+      todo: todoRaw.map(mkTodo),
+      todoCount: todoRaw.length, cartCount: cartRaw.length, laterCount: laterRaw.length,
+      allHandled: todoRaw.length === 0,
+      cartBarStyle: 'height: 6px; background: #2E6B3A; transition: width 300ms ease; width: ' + Math.round(cartRaw.length / total * 100) + '%',
+      laterBarStyle: 'height: 6px; background: #D98A3D; transition: width 300ms ease; width: ' + Math.round(laterRaw.length / total * 100) + '%',
+      newItem: () => this.openEdit(null),
+      goTicket: () => this.setState({ tab: 'ticket' }),
+
+      cart: cart, cartEmpty: cart.length === 0,
+      later: later, laterEmpty: later.length === 0,
+
+      photos: s.photos.map((p) => ({ label: 'Pris par ' + p.by + ' à ' + p.at })),
+      photoCount: s.photos.length,
+      takePhoto: () => {
+        this.setState({ photos: s.photos.concat([{ by: 'vous', at: this.now() }]) });
+        this.showToast('Photo du ticket enregistrée et partagée avec la liste');
+      },
+      finish: () => {
+        this.setState({ items: this.state.items.filter((x) => x.status !== 'cart').map((x) => Object.assign({}, x, { status: 'todo', by: null, at: null })), tab: 'prep', startMode: 'missing' });
+        this.showToast('Courses terminées. Les reports restent pour la prochaine liste.');
+      },
+
+      editOpen: editing,
+      editTitle: isNew ? 'Ajouter un produit' : 'Modifier le produit',
+      canDelete: editing && !isNew,
+      editName: s.editName, editBrand: s.editBrand, editQty: s.editQty,
+      editUnits: this.unitButtons(s.editUnit, (u) => this.setState({ editUnit: u })),
+      onEditName: (e) => this.setState({ editName: e.target.value }),
+      onEditBrand: (e) => this.setState({ editBrand: e.target.value }),
+      onEditQty: (e) => this.setState({ editQty: e.target.value }),
+      cancelEdit: () => this.setState({ editId: null }),
+      deleteEdit: () => {
+        const it = this.find(s.editId);
+        this.setState({ items: s.items.filter((x) => x.id !== s.editId), editId: null });
+        if (it) this.showToast('« ' + it.name + ' » supprimé pour tout le monde');
+      },
+      saveEdit: (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        const name = s.editName.trim();
+        if (!name) return;
+        const q = parseFloat(String(s.editQty).replace(',', '.'));
+        const patch = { name: name, brand: s.editBrand.trim() || null, qty: q > 0 ? q : 1, unit: s.editUnit };
+        if (isNew) {
+          this.setState({ items: s.items.concat([Object.assign({ id: s.nextId, status: 'todo' }, patch)]), nextId: s.nextId + 1, editId: null, syncAt: this.now() });
+        } else {
+          this.setState({ items: s.items.map((x) => x.id === s.editId ? Object.assign({}, x, patch) : x), editId: null, syncAt: this.now() });
+        }
+      },
+
+      scanOpen: s.scanOpen,
+      scanSearching: s.scanOpen && !s.scanFound,
+      scanFound: s.scanFound,
+      startScan: () => {
+        this.setState({ scanOpen: true, scanFound: false });
+        clearTimeout(this.scanTimer);
+        this.scanTimer = setTimeout(() => this.setState({ scanFound: true }), 1800);
+      },
+      closeScan: () => { clearTimeout(this.scanTimer); this.setState({ scanOpen: false, scanFound: false }); },
+      addScanned: () => {
+        this.setState({
+          items: [{ id: s.nextId, name: 'Café moulu', brand: 'Marque du magasin', qty: 250, unit: 'g', status: 'todo' }].concat(s.items),
+          nextId: s.nextId + 1, scanOpen: false, scanFound: false, syncAt: this.now()
+        });
+      },
+
+      hasToast: !!s.toast, toast: s.toast,
+
+      chatOpen: s.chatOpen,
+      hasUnread: s.unread > 0, unread: s.unread,
+      chatButtonLabel: s.unread > 0 ? 'Questions à tous, ' + s.unread + ' sans réponse' : 'Questions à tous',
+      openChat: () => this.setState({ chatOpen: true, unread: 0 }),
+      closeChat: () => this.setState({ chatOpen: false, replyTo: null }),
+      threads: threads,
+      topics: ['Quelle quantité ?', 'Quelle marque ?', 'Tu le trouves où ?'].map((t) => ({ label: t, pick: () => this.setState({ questionDraft: t }) })),
+      questionDraft: s.questionDraft,
+      onQuestion: (e) => this.setState({ questionDraft: e.target.value }),
+      sendQuestion: (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        const text = s.questionDraft.trim();
+        if (!text) return;
+        const id = s.nextId;
+        this.setState({ nextId: id + 1, questionDraft: '', threads: s.threads.concat([{ id: id, author: 'Pascal', at: this.now(), text: text, answers: [] }]) });
+        if (this.props.simulateSophie !== false) {
+          this.timers = (this.timers || []).concat([setTimeout(() => {
+            this.setState({ threads: this.state.threads.map((x) => x.id !== id ? x : Object.assign({}, x, { answers: x.answers.concat([{ author: 'Sophie', at: this.now(), text: 'Je regarde et je te dis' }]) })) });
+          }, 3000)]);
+        }
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

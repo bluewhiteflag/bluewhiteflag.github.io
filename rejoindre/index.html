@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rejoindre une liste · ListUp</title>
+<link rel="icon" href="../logo/favicon.png">
+<style>
+  :root { --green: #2A4BC8; --ink: #1B1F1A; --muted: #586055; --bg: #F5F6F2; --card: #FFFFFF; --line: #E3E6DF; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 32px 16px 48px; display: flex; flex-direction: column; gap: 16px; }
+  .logo { width: 88px; height: 88px; border-radius: 22px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+  .logo img { width: 100%; height: 100%; display: block; }
+  h1 { margin: 0; font-size: 24px; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .btn { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 18px; border-radius: 14px; background: var(--green); color: #fff; font-weight: 700; font-size: 17px; text-decoration: none; text-align: center; }
+  .btn.alt { background: var(--card); color: var(--green); border: 1.5px solid var(--green); }
+  button.btn { width: 100%; font-family: inherit; cursor: pointer; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo"><img src="../logo/synclist.png" alt="Logo ListUp"></div>
+  <h1 id="title">Vous êtes invité à une liste de courses</h1>
+  <p class="muted">Avec l’appli <b>ListUp</b>, vous voyez en direct ce que les autres cochent.</p>
+  <a class="btn" id="open" href="#">Ouvrir la liste dans l’appli</a>
+  <button class="btn alt" id="copy" type="button">L’appli ne s’ouvre pas ? Copier l’invitation</button>
+  <p class="muted" id="copied" hidden>Invitation copiée. Ouvrez l’appli ListUp : elle vous proposera de rejoindre la liste.</p>
+  <a class="btn alt" id="dl" href="https://github.com/bluewhiteflag/bluewhiteflag.github.io/releases/latest">Je n’ai pas l’appli : la télécharger</a>
+  <div class="card">Après avoir installé l’appli, revenez sur le message WhatsApp et touchez de nouveau le lien d’invitation.</div>
+  <p class="muted" id="bad" hidden>Ce lien d’invitation est incomplet. Demandez à la personne de vous le renvoyer.</p>
+</main>
+<script>
+  fetch('https://api.github.com/repos/bluewhiteflag/bluewhiteflag.github.io/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      var apk = ((j && j.assets) || []).filter(function (a) { return /\.apk$/.test(a.name); });
+      var v = j && j.tag_name ? j.tag_name.replace(/^v/, '') : '';
+      var best = apk.filter(function (a) { return a.name.indexOf('-' + v + '.apk') > 0; })[0] || apk[0];
+      if (best) document.getElementById('dl').href = best.browser_download_url;
+    }).catch(function () {});
+  (function () {
+    var inv = location.hash.replace(/^#/, '');
+    var ok = /^[A-Za-z0-9-]+\.[A-Za-z0-9]+/.test(inv);
+    if (!ok) { document.getElementById('bad').hidden = false; document.getElementById('open').hidden = true; return; }
+    var parts = inv.split('.');
+    var name = '';
+    try { name = decodeURIComponent(parts.slice(2).join('.')); } catch (e) {}
+    if (name) document.getElementById('title').textContent = 'Vous êtes invité à la liste « ' + name + ' »';
+    var fallback = location.origin + location.pathname.replace(/rejoindre\/?$/, '');
+    document.getElementById('copy').onclick = function () {
+      var t = 'Invitation ListUp : ' + location.origin + location.pathname.replace(/\/$/, '') + '#' + inv;
+      function done() { document.getElementById('copied').hidden = false; }
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () { prompt('Copiez ce texte :', t); });
+      else prompt('Copiez ce texte :', t);
+    };
+    document.getElementById('open').href =
+      'intent://rejoindre#Intent;scheme=uncaddie;package=fr.pascal.listecourses;S.i=' + encodeURIComponent(inv) +
+      ';S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
+  })();
+</script>
+</body>
+</html>

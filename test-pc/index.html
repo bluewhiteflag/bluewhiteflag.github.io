@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ListUp · test PC</title>
+<style>
+body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:0;background:#f4f6fb;color:#1a1f36}
+header{background:linear-gradient(135deg,#1d3fbf,#4169e1);color:#fff;padding:16px 20px;font-size:20px;font-weight:600}
+main{max-width:560px;margin:20px auto;padding:0 12px}
+#verdict{font-size:20px;font-weight:600;padding:16px;border-radius:12px;background:#fff;margin-bottom:12px;text-align:center}
+.row{display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:10px;padding:10px 14px;margin:6px 0;font-size:16px}
+.row small{color:#888;font-size:13px}
+.ok{color:#1b8a3a;font-weight:600}.ko{color:#c62828;font-weight:600}.wait{color:#999}
+h3{font-size:13px;color:#666;margin:18px 4px 4px;text-transform:uppercase}
+button{background:#4169e1;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;margin:12px 6px 0 0;cursor:pointer}
+</style></head><body>
+<header>ListUp · test du PC</header>
+<main>
+<div id="verdict" class="wait">Test en cours…</div>
+<h3>Relais (synchro)</h3><div id="relays"></div>
+<h3>Serveurs de fichiers (photos)</h3><div id="files"></div>
+<button onclick="run()">Refaire le test</button><button onclick="copy()">Copier le résultat</button>
+</main>
+<script>
+const RELAYS=["wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net","wss://relay.nostr.band","wss://nostr.mom","wss://relay.snort.social"];
+const MAIN=3; // les 3 premiers sont ceux de l'appli
+const FILES=["https://blossom.band","https://blossom.primal.net","https://blossom.nostr.build"];
+let res={};
+function row(box,name){const d=document.createElement('div');d.className='row';d.innerHTML=`<span>${name.replace(/^\w+:\/\//,'')}</span><span class="wait">…</span>`;box.appendChild(d);return d.lastChild}
+function set(el,ok,ms,why){el.className=ok?'ok':'ko';el.innerHTML=ok?`OK <small>${ms} ms</small>`:`Bloqué <small>${why||''}</small>`}
+function testRelay(u){return new Promise(r=>{const t0=performance.now();let done=false;let ws;
+ const fin=(ok,why)=>{if(done)return;done=true;try{ws.close()}catch(e){}r({ok,ms:Math.round(performance.now()-t0),why})};
+ try{ws=new WebSocket(u)}catch(e){return fin(false,'erreur')}
+ const to=setTimeout(()=>fin(false,'délai dépassé'),10000);
+ ws.onopen=()=>ws.send(JSON.stringify(["REQ","t",{kinds:[25050],limit:1,since:Math.floor(Date.now()/1000)-60}]));
+ ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m[0]==="EOSE"||m[0]==="EVENT"){clearTimeout(to);fin(true)}}catch(x){}};
+ ws.onerror=()=>{clearTimeout(to);fin(false,'refusé')};
+ ws.onclose=()=>{clearTimeout(to);fin(false,'fermé')};})}
+async function testFile(u){const t0=performance.now();try{const c=new AbortController();setTimeout(()=>c.abort(),10000);
+ await fetch(u+"/?t="+Date.now(),{mode:'no-cors',cache:'no-store',signal:c.signal});return{ok:true,ms:Math.round(performance.now()-t0)}}
+ catch(e){return{ok:false,why:e.name==='AbortError'?'délai dépassé':'refusé'}}}
+async function run(){res={};const R=document.getElementById('relays'),F=document.getElementById('files'),V=document.getElementById('verdict');
+ R.innerHTML='';F.innerHTML='';V.className='wait';V.style.color='';V.textContent='Test en cours…';
+ const jobs=[...RELAYS.map(u=>{const el=row(R,u);return testRelay(u).then(x=>{res[u]=x;set(el,x.ok,x.ms,x.why)})}),
+  ...FILES.map(u=>{const el=row(F,u);return testFile(u).then(x=>{res[u]=x;set(el,x.ok,x.ms,x.why)})})];
+ await Promise.all(jobs);
+ const app=RELAYS.slice(0,MAIN).filter(u=>res[u].ok).length,other=RELAYS.slice(MAIN).filter(u=>res[u].ok).length,f=FILES.filter(u=>res[u].ok).length;
+ if(app>0&&f>0){V.className='ok';V.textContent='✓ Ce PC peut utiliser ListUp'}
+ else if(app>0||other>0){V.className='ok';V.style.color='#e08a00';V.textContent=f? '✓ Synchro possible (autres relais)':'✓ Synchro possible, ✗ photos bloquées'}
+ else{V.className='ko';V.textContent='✗ Synchro bloquée sur ce PC'}}
+function copy(){const t=document.getElementById('verdict').textContent+"\n"+Object.entries(res).map(([u,x])=>`${u} : ${x.ok?'OK '+x.ms+' ms':'bloqué '+(x.why||'')}`).join("\n")+"\n"+navigator.userAgent;
+ navigator.clipboard.writeText(t).then(()=>alert('Résultat copié'),()=>prompt('Copiez :',t))}
+run();
+</script></body></html>

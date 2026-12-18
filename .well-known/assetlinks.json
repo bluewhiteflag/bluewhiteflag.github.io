@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "fr.pascal.listecourses",
+    "sha256_cert_fingerprints": ["B6:DE:CD:08:E2:1E:9A:61:94:FA:4C:70:F3:E2:3C:7A:7F:C7:5B:F6:2E:C8:34:14:49:53:84:04:E3:C3:B9:2C"]
+  }
+}]

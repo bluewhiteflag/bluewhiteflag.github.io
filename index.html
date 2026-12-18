@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ListUp</title>
+<link rel="icon" href="logo/favicon.png">
+<style>
+  :root { --green: #2A4BC8; --ink: #1B1F1A; --muted: #586055; --bg: #F5F6F2; --card: #FFFFFF; --line: #E3E6DF; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 32px 16px 48px; display: flex; flex-direction: column; gap: 18px; }
+  .logo { width: 112px; height: 112px; border-radius: 28px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+  .logo img { width: 100%; height: 100%; display: block; }
+  h1 { margin: 0; font-size: 30px; color: var(--green); }
+  p { margin: 0; }
+  .lede { color: var(--muted); }
+  .btn { display: flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 18px; border-radius: 14px; background: var(--green); color: #fff; font-weight: 700; font-size: 17px; text-decoration: none; }
+  .btn.alt { background: var(--card); color: var(--green); border: 1.5px solid var(--green); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  ol { margin: 6px 0 0; padding-left: 20px; }
+  li { margin: 4px 0; }
+  .small { font-size: 13px; color: var(--muted); }
+  #ver { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo"><img src="logo/synclist.png" alt="Logo ListUp"></div>
+  <h1>ListUp</h1>
+  <p class="lede">Listes de courses et listes de choses à faire, partagées en temps réel, sans serveur. Chacun coche ce qui est pris ou fait, et tout le monde le voit aussitôt.</p>
+  <a class="btn" id="dl" href="https://github.com/bluewhiteflag/bluewhiteflag.github.io/releases/latest">Télécharger l’appli Android</a>
+  <p class="small">Version : <span id="ver">dernière publiée</span> · gratuite · Android 8 ou plus récent (téléphone 64 bits)</p>
+  <div class="card">
+    <b>Installer</b>
+    <ol>
+      <li>Touchez « Télécharger l’appli Android » depuis le téléphone.</li>
+      <li>Ouvrez le fichier <code>listup-…apk</code> téléchargé (le numéro est celui de la version).</li>
+      <li>Si Android le demande, autorisez l’installation d’applis depuis votre navigateur, puis « Installer ».</li>
+      <li>Ouvrez l’appli, tapez votre prénom et acceptez les autorisations (appareils à proximité, Bluetooth).</li>
+    </ol>
+  </div>
+  <div class="card">
+    <b>Mises à jour</b>
+    <p>Quand une nouvelle version sort, l’appli l’affiche avec un bouton « Télécharger ». Elle s’installe par-dessus, vos listes sont gardées.</p>
+  </div>
+  <p class="small">Recherche des produits scannés : Open Food Facts, Open Beauty Facts, Open Pet Food Facts, Open Products Facts (licence ODbL), UPCitemdb.</p>
+</main>
+<script>
+  fetch('https://api.github.com/repos/bluewhiteflag/bluewhiteflag.github.io/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.tag_name) return;
+      document.getElementById('ver').textContent = j.tag_name.replace(/^v/, '');
+      var apk = (j.assets || []).filter(function (a) { return /\.apk$/.test(a.name); });
+      var best = apk.filter(function (a) { return a.name.indexOf('-' + j.tag_name.replace(/^v/, '') + '.apk') > 0; })[0] || apk[0];
+      if (best) document.getElementById('dl').href = best.browser_download_url;
+    })
+    .catch(function () {});
+</script>
+</body>
+</html>
