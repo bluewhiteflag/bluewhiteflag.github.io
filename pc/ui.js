@@ -2067,6 +2067,7 @@
           ${tile(true, "lang", lg === "en" ? "fr" : "en", flag(lg), lg === "en" ? "English" : "Français", true)}${tile(true, "name", "", ic("person", "#2A4BC8", 24), esc((LU.S.ident && LU.S.ident.name) || "?"), true)}</div></div>
         ${proAboutRow()}
         <div class="ashare"><button class="ash" data-x="share">${ic("sharei", "#fff", 22)}<span>Partager</span></button><button class="amq" data-x="qr" aria-label="Agrandir le QR code"><img src="qr.png" alt=""><span class="alp">${ic("search", "#fff", 14)}</span></button></div>
+        <div class="abwf" translate="no"><img src="bwf.png" alt="">Blue White Flag</div>
       </div>`;
     };
     const d = overlay(draw(), "about");
