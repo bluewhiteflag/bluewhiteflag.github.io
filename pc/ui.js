@@ -573,10 +573,10 @@
     const th = thumbs.get(t.id);
     return `<span class="pbadge" data-act="opendoc" data-id="${t.id}" data-th="${t.id}">${th ? `<img src="${th}" alt="">` : esc(ext(t))}</span>`;
   }
-  function row(x, st, status, hl, extra, due) {
+  function row(x, st, status, hl, extra, due, price) {
     return `<div class="row ${hl.has(x.id) ? "hl" : ""}" draggable="true" data-item="${x.id}"${due != null ? ` data-due="${due}"` : ""}${tintSt(itemTint(st, x))}>
       <div class="handle" title="Glisser pour déplacer">${hl.has(x.id) ? `<span class="dot"></span>` : ""}${ic("drag", "#9aa3b5", 22)}</div>${warnBtn(x, st)}${photoBadge(x, st)}
-      <div class="txt" data-act="edit" data-id="${x.id}"><b>${esc(x.name)}</b>${extra}</div>${buttons(x, st, status)}</div>`;
+      <div class="txt" data-act="edit" data-id="${x.id}"><b>${esc(x.name)}</b>${extra}</div>${price != null ? `<span class="lprice">${money(price)}</span>` : ""}${buttons(x, st, status)}</div>`;
   }
   const hourOf = t => new Date(t).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" });
   const localDay = t => new Date(t).toLocaleDateString(LOC(), { day: "2-digit", month: "2-digit" });
@@ -599,10 +599,13 @@
     // 2.7.4 : plus jamais de catégorie vide affichée
     const cs = status === "todo" ? cats().filter(c => byCat.has(c)) : [...byCat.keys()].sort((a, b) => catIndex(a) - catIndex(b));
     const keys = cs.map(c => ui.tab + "|" + c);
-    // 2.8.3 : estimation du ticket (dernier prix connu de chaque produit, comme Repo.ticketEstimate)
+    // 2.9.3 : prix de chaque ligne (comme Repo.linePrices) : dernier prix connu × quantité en pièces, jamais multiplié en kg ou L ;
+    // l'estimation du ticket (2.8.3) en est la somme
     const last = new Map();
-    for (const x of rows) { const k = normalize(x.name); if (k && !last.has(k)) { const h = priceHistory(x.name); last.set(k, h.length ? h[h.length - 1].cents : null); } }
-    const priced = rows.map(x => last.get(normalize(x.name))).filter(c => c != null), n = rows.length, p = priced.length;
+    for (const x of rows) { const k = normalize(x.name); if (k && !last.has(k)) { const h = priceHistory(x.name); last.set(k, h.length ? h.reduce((a, b) => (b.day || 0) >= (a.day || 0) ? b : a).cents : null); } }
+    const lp = new Map();
+    for (const x of rows) { const c = last.get(normalize(x.name)); if (c != null) lp.set(x.id, x.unit === "piece" ? Math.round(c * Math.max(+x.qty || 0, 0)) : c); }
+    const priced = [...lp.values()], n = rows.length, p = priced.length;
     const label = `<b>${n}</b> ` + (!p ? `produit${n > 1 ? "s" : ""}`
       : `produit${n > 1 ? "s" : ""} pour <b>${money(priced.reduce((a, c) => a + c, 0))}</b>` + (p < n ? ` <small class="est">(${p} article${p > 1 ? "s" : ""})</small>` : ""));
     let html = countBar(rows.length, label, keys, status === "todo" ? `<button class="btn-grad tall right" data-act="add">+ Ajouter</button>` : "");
@@ -614,7 +617,7 @@
       const hasNew = xs.some(x => hl.has(x.id));
       html += `<section class="cat" data-cat="${esc(c)}"><div class="ch ${shut && hasNew ? "hl" : ""}" draggable="true" data-act="fold" data-v="${esc(k)}" data-catdrag="${esc(c)}">${ic(shut ? "right" : "down", BLUE, 18)}${esc(tr(c).toUpperCase())} · ${xs.length}<button class="more catmore" data-act="catmenu" data-v="${esc(c)}" aria-label="Gérer la catégorie ${esc(c)}" title="Couleur de la catégorie">${ic("moreh", BLUE, 22)}</button></div>`;
       if (!shut) html += xs.map(x => row(x, st, status, hl, `<span>${esc(detail(x))}</span>` + (status === "todo" ? "" :
-        `<span style="color:${status === "cart" ? BLUE : "#a4510b"}">${status === "cart" ? "Pris par " : "Reporté par "}${esc(byName(x))} · ${hourOf(x.statusAt)}</span>`))).join("");
+        `<span style="color:${status === "cart" ? BLUE : "#a4510b"}">${status === "cart" ? "Pris par " : "Reporté par "}${esc(byName(x))} · ${hourOf(x.statusAt)}</span>`), null, lp.get(x.id))).join("");
       html += `</section>`;
     }
     return html + `</div>`;
@@ -1843,8 +1846,11 @@
         const on = k => [...d.querySelectorAll(`input[data-k="${k}"]`)].filter(x => x.checked).map(x => +x.dataset.i);
         const ia = on("a"), ib = on("b");
         ia.forEach(i => { const [m, c] = aspect[i], cur = S().cards.list.find(x => x.id === m.id); if (cur) LU.cardPut(Object.assign({}, cur, { color: c.color, brand: !!c.brand, dom: c.dom || "" })); });
-        ib.forEach(i => LU.cardPut(add[i]));
-        toast([ib.length ? (ib.length === 1 ? "1 carte ajoutée" : `${ib.length} cartes ajoutées`) : "", ia.length ? (ia.length === 1 ? "1 carte mise à jour" : `${ia.length} cartes mises à jour`) : ""].filter(Boolean).join(", ") + ".");
+        const room = LU.cardsRoom(), ok = ib.slice(0, room); // ListUp Pro : 2 cartes au plus en gratuit
+        ok.forEach(i => LU.cardPut(add[i]));
+        const msg = [ok.length ? (ok.length === 1 ? "1 carte ajoutée" : `${ok.length} cartes ajoutées`) : "", ia.length ? (ia.length === 1 ? "1 carte mise à jour" : `${ia.length} cartes mises à jour`) : ""].filter(Boolean).join(", ");
+        if (msg) toast(msg + ".");
+        if (ib.length > room) { d.close(); render(); limitDialog("cards"); return; }
       }
       if (b.dataset.x === "ok" || b.dataset.x === "no") { d.close(); render(); }
     });
@@ -1917,6 +1923,8 @@
   function walletClick(e) {
     const t = e.target.closest("[data-w],[data-ed],[data-c]"); if (!t) return;
     const w = t.dataset.w;
+    // ListUp Pro : 2 cartes de fidélité au plus en version gratuite
+    if (["scan", "import", "type", "photo"].includes(w) && proBlocked("card")) return;
     if (t.dataset.ed) { e.stopPropagation(); cardDetail(t.dataset.ed); return; }
     if (t.dataset.c && !w) { if (wallet.pick) { wallet.pick.has(t.dataset.c) ? wallet.pick.delete(t.dataset.c) : wallet.pick.add(t.dataset.c); drawWallet(); } else cardShow(t.dataset.c); return; }
     if (w === "search") { wallet.search = true; drawWallet(); return; }
@@ -2067,7 +2075,7 @@
           ${tile(true, "lang", lg === "en" ? "fr" : "en", flag(lg), lg === "en" ? "English" : "Français", true)}${tile(true, "name", "", ic("person", "#2A4BC8", 24), esc((LU.S.ident && LU.S.ident.name) || "?"), true)}</div></div>
         ${proAboutRow()}
         <div class="ashare"><button class="ash" data-x="share">${ic("sharei", "#fff", 22)}<span>Partager</span></button><button class="amq" data-x="qr" aria-label="Agrandir le QR code"><img src="qr.png" alt=""><span class="alp">${ic("search", "#fff", 14)}</span></button></div>
-        <div class="abwf" translate="no"><img src="bwf.png" alt="">Blue White Flag</div>
+        <button class="abwf" data-x="bwf" translate="no"><img src="bwf.png" alt="">Blue White Flag</button>
       </div>`;
     };
     const d = overlay(draw(), "about");
@@ -2075,6 +2083,14 @@
       const b = e.target.closest("[data-x]"); if (!b) return;
       if (b.dataset.x === "x") d.close();
       if (b.dataset.x === "pro") proView();
+      // 2.9.3 (Pascal) : la ligne Blue White Flag ouvre la page de l'éditeur (logo en grand, nom, contact), comme sur le téléphone
+      if (b.dataset.x === "bwf") {
+        const w = overlay(`<button class="aclose bwfx" data-y="x" aria-label="${tr("Fermer")}">${ic("x", "#fff", 24)}</button>
+          <div class="bwfmid" translate="no"><img src="bwf-grand.png" alt="Blue White Flag"><div>Blue White Flag</div></div>
+          <div class="bwfct"><span>${tr("Contact")}</span><a href="mailto:bluewhiteflag48@gmail.com">bluewhiteflag48@gmail.com</a></div>`, "bwfpage");
+        w.addEventListener("click", ev => { if (ev.target.closest('[data-y="x"]')) w.close(); });
+        return;
+      }
       if (b.dataset.x === "share") shareTextOut(tr("📲 ListUp, l’appli de listes partagées (Android) :") + "\nhttps://bluewhiteflag.github.io/");
       // 2.8.3 : types de listes (au moins un reste coché) et cartes de fidélité ; rien n'est supprimé
       if (b.dataset.x === "kind") { const k = b.dataset.v, on = kindOn(k); if (on && KINDS.filter(x => kindOn(x[0])).length === 1) return; editLay(l => { l.off = (l.off || []).filter(x => x !== k).concat(on ? [k] : []); }); d.innerHTML = draw(); render(); }
@@ -2667,14 +2683,15 @@
   // ------------------------------------------------------------ ListUp Pro (comme ui/ProScreen.kt et data/Pro.kt)
   // Le PC suit son téléphone : pas d'achat ni de code ici, mêmes limites et mêmes fenêtres.
   const PRO_TEXT = {
-    items: "20 articles au maximum par liste de courses dans la version gratuite.",
+    items: "15 articles au maximum par liste de courses dans la version gratuite.",
+    cards: "2 cartes de fidélité au maximum dans la version gratuite.",
     people: "3 personnes au maximum par liste dans la version gratuite.",
     shop: "2 Shopping lists au maximum dans la version gratuite.",
     todo: "2 To do lists au maximum dans la version gratuite.",
     action: "2 Action listes au maximum dans la version gratuite.",
     note: "2 notes au maximum dans la version gratuite.",
   };
-  /** true si la limite gratuite bloque (la fenêtre « Limite gratuite » s'ouvre). what : list (arg = type), item ou invite (arg = liste). */
+  /** true si la limite gratuite bloque (la fenêtre « Limite gratuite » s'ouvre). what : list (arg = type), item ou invite (arg = liste), card. */
   function proBlocked(what, arg) {
     const k = LU.proLimit(what, arg); if (!k) return false;
     limitDialog(k); return true;
@@ -2694,7 +2711,7 @@
   /** Fenêtre « ListUp Pro » : même tableau que le téléphone ; l'achat se fait sur le téléphone. */
   function proView() {
     const pro = LU.isPro();
-    const rows = [["Listes par type", "2"], ["Articles par liste de courses", "20"], ["Personnes par liste", "3"], ["Version PC", "✓"], ["Partage et synchro", "✓"]];
+    const rows = [["Listes par type", "2"], ["Articles par liste de courses", "15"], ["Personnes par liste", "3"], ["Cartes de fidélité", "2"], ["Version PC", "✓"], ["Partage et synchro", "✓"]];
     const d = overlay(`<div class="dh"><button class="icon-del" data-x="cancel" aria-label="Fermer" title="Fermer">${ic("x", "#4a5370", 24)}</button><h2 style="text-align:center">ListUp Pro</h2></div>
       <div style="background:#fff;border-radius:16px;padding:6px 14px;border:1px solid #dfe4f0">
         <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px 70px;align-items:center;height:36px;font-size:13px;font-weight:600;color:#3a4362"><span></span><span style="text-align:center">Gratuit</span><span style="text-align:center;color:${BLUE}">Pro</span></div>

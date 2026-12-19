@@ -75,6 +75,7 @@ nav.tabs .n { position: absolute; top: 2px; right: 6px; background: var(--blue);
 .row.drag-over { border-top: 3px solid var(--blue); }
 .handle { width: 28px; display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; cursor: grab; }
 .row .txt { flex: 1; min-width: 0; cursor: pointer; }
+.row .lprice { flex: none; color: var(--blue); font-weight: 700; font-size: 16px; white-space: nowrap; }
 .row .txt b { font-weight: 600; display: block; overflow-wrap: anywhere; }
 .row .txt span { font-size: 13px; color: var(--muted); display: block; overflow-wrap: anywhere; }
 .pills { display: flex; gap: 6px; margin-top: 4px; align-items: center; flex-wrap: wrap; }
@@ -270,6 +271,14 @@ header.top .t small { display: flex; align-items: center; gap: 6px; }
 /* 2.9.1 (maquette B2) : l'éditeur tout en bas de Paramètres */
 .abwf { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; color: #fff; font-size: 20px; font-weight: 600; }
 .abwf img { width: 56px; height: 56px; display: block; }
+button.abwf { width: 100%; background: none; border: 0; border-radius: 12px; cursor: pointer; font: inherit; font-size: 20px; font-weight: 600; color: #fff; }
+button.abwf:hover { background: rgba(255,255,255,.06); }
+.dlg.bwfpage { width: 520px; max-width: 94vw; background: #162240; color: #fff; padding: 56px 24px 32px; position: relative; align-items: center; text-align: center; gap: 24px; }
+.bwfpage .bwfx { position: absolute; left: 8px; top: 8px; right: auto; }
+.bwfmid img { width: 360px; max-width: 80vw; display: block; margin: 0 auto 12px; }
+.bwfmid div { font-size: 28px; font-weight: 600; }
+.bwfct span { display: block; font-size: 13px; color: #b8c6ff; }
+.bwfct a { color: #fff; font-size: 16px; font-weight: 600; text-decoration: none; }
 .ash { flex: 1; height: 52px; border-radius: 14px; border: 0; background: linear-gradient(135deg,#5b9bff,#2a4bc8 55%,#0b1f6e); color: #fff; font: 600 16px inherit; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; }
 .amq { position: relative; width: 52px; height: 52px; border-radius: 12px; background: #fff; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
 .amq img { width: 40px; height: 40px; image-rendering: pixelated; }

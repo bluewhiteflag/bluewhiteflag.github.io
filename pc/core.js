@@ -17,7 +17,7 @@
  */
 (function (G) {
   "use strict";
-  const VERSION = "2.9.0";
+  const VERSION = "2.9.3";
   const RELAYS = ["wss://nos.lol", "wss://relay.primal.net", "wss://relay.damus.io"];
   const KIND = 25050;
   const PIECE = 16000, CHUNK_OPS = 50;
@@ -732,16 +732,19 @@
   }
 
   // ------------------------------------------------------------ ListUp Pro (comme data/Pro.kt) : le PC suit son téléphone
-  const PRO = { LISTS: 2, ITEMS: 20, PEOPLE: 3 };
+  const PRO = { LISTS: 2, ITEMS: 15, PEOPLE: 3, CARDS: 2 };
   const isPro = () => !!(S.ident && S.ident.pro);
   const listPro = st => (!st.creator || (S.ident && st.creator === S.ident.dev)) ? isPro() : !!st.pro;
   function proCount(kind) {
     const lay = S.lay || {}, ex = lay.ex || {}, trash = lay.trash || {};
     return Object.values(S.lists).map(state).filter(st => st.kindKey === kind && S.ident && st.creator === S.ident.dev && !ex[st.id] && !trash[st.id]).length;
   }
-  /** null si permis, sinon la limite touchée : « lists:<type> », « items » ou « people ». */
+  /** Cartes de fidélité qu'on peut encore ajouter (2 au plus en gratuit). */
+  const cardsRoom = () => isPro() ? Infinity : Math.max(0, PRO.CARDS - ((S.cards && S.cards.list) || []).length);
+  /** null si permis, sinon la limite touchée : « lists:<type> », « items », « people » ou « cards ». */
   function proLimit(what, arg) {
     if (isPro()) return null;
+    if (what === "card") return cardsRoom() > 0 ? null : "cards";
     if (what === "list") return proCount(arg) < PRO.LISTS ? null : "lists:" + arg;
     const L = S.lists[arg]; if (!L) return null;
     const st = state(L); if (listPro(st)) return null;
@@ -761,7 +764,7 @@
     VERSION, get S() { return S; }, state, on, emit, save, saveNow, start, createList, createNote, setNoteText, deleteList, deleteLocal, removeMember, addItem, editItem,
     setStatus, deleteItem, setMatch, setPrice, restore, rename, ask, answer, addTicket, deleteTicket, ticketFile, inviteText, unread, markSeen, noteUnread, markNoteRead, markNoteUnread, unlink, arrivals,
     setStore, broadcastLayout, rememberProduct, conflicts, dismissConflict, keepAlert, cardPut, cardDelete, cardPhoto, setCardPhoto, setLay, logPeers, PALETTE, PALETTE48, WHITE, colKey, colOf, setCol, renameCol,
-    peers, relayState, listsChanged, sayHi, renameMe, PRO, isPro, listPro, proLimit, qrText: () => "listup-pc:" + S.pid + "." + S.pkey,
+    peers, relayState, listsChanged, sayHi, renameMe, PRO, isPro, listPro, proLimit, cardsRoom, qrText: () => "listup-pc:" + S.pid + "." + S.pkey,
     set onLinked(f) { onLinked = f; }, set onUnlinked(f) { onUnlinked = f; },
     _t: { sha256, hex, sign, pubKey, topic, encryptStr, decryptStr, encryptFile, decryptFile, onEvent },
   };
