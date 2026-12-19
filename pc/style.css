@@ -274,7 +274,7 @@ header.top .t small { display: flex; align-items: center; gap: 6px; }
 button.abwf { width: 100%; background: none; border: 0; border-radius: 12px; cursor: pointer; font: inherit; font-size: 20px; font-weight: 600; color: #fff; }
 button.abwf:hover { background: rgba(255,255,255,.06); }
 .dlg.bwfpage { width: 520px; max-width: 94vw; background: #162240; color: #fff; padding: 56px 24px 32px; position: relative; align-items: center; text-align: center; gap: 24px; }
-.bwfpage .bwfx { position: absolute; left: 8px; top: 8px; right: auto; }
+.bwfpage .bwfx { position: absolute; right: 8px; top: 8px; left: auto; }
 .bwfmid img { width: 360px; max-width: 80vw; display: block; margin: 0 auto 12px; }
 .bwfmid div { font-size: 28px; font-weight: 600; }
 .bwfct span { display: block; font-size: 13px; color: #b8c6ff; }
@@ -645,3 +645,6 @@ aside .hbar .badge { position: absolute; top: 4px; left: calc(50% + 8px); font-s
 .dlg.fiche .descpv.ntx { background: transparent; border-color: #b9bfcc; }
 .dlg.fiche .fld > input { color: var(--ink); }
 .phrow .pbadge.add { background: #fff; border: 1.5px solid var(--blue); border-radius: 12px; }
+/* 2.9.5 : bouton « Scanner » à côté de « + Ajouter » ; produit ajouté entouré quelques secondes */
+.bar .scanb { height: 52px; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
+.row.focus { outline: 2px solid var(--blue); outline-offset: 1px; }

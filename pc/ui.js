@@ -525,6 +525,18 @@
   }
   // listes sorties d'un groupe : surlignées 5 minutes
   const flash = new Set();
+  /** 2.9.5 (Pascal) : produit que je viens d'ajouter : la liste défile pour le mettre au centre, entouré quelques secondes. */
+  let focusId = null;
+  function focusItem(id) {
+    focusId = id;
+    const L = S().lists[ui.cur], x = L && LU.state(L).items.find(i => i.id === id);
+    if (x) { const k = "shop|" + categoryOf(x); if (S().closed.includes(k)) { S().closed = S().closed.filter(c => c !== k); LU.save(); } }
+    render();
+    // la liste peut se redessiner juste après (synchro) : on recentre encore un peu plus tard
+    const center = () => { if (focusId !== id) return; const el = app.querySelector(`[data-item="${id}"]`); if (el) el.scrollIntoView({ block: "center" }); };
+    requestAnimationFrame(center); setTimeout(center, 300);
+    setTimeout(() => { if (focusId === id) { focusId = null; render(); } }, 4000);
+  }
   const flashIds = ids => { ids.forEach(id => flash.add(id)); setTimeout(() => { ids.forEach(id => flash.delete(id)); render(); }, 5 * 60000); };
 
   const TABS = [["share", "Partager"], ["shop", null], ["cart", null], ["later", "Reportés"], ["docs", "Joindre des documents"]];
@@ -574,7 +586,7 @@
     return `<span class="pbadge" data-act="opendoc" data-id="${t.id}" data-th="${t.id}">${th ? `<img src="${th}" alt="">` : esc(ext(t))}</span>`;
   }
   function row(x, st, status, hl, extra, due, price) {
-    return `<div class="row ${hl.has(x.id) ? "hl" : ""}" draggable="true" data-item="${x.id}"${due != null ? ` data-due="${due}"` : ""}${tintSt(itemTint(st, x))}>
+    return `<div class="row ${hl.has(x.id) ? "hl" : ""} ${x.id === focusId ? "focus" : ""}" draggable="true" data-item="${x.id}"${due != null ? ` data-due="${due}"` : ""}${tintSt(itemTint(st, x))}>
       <div class="handle" title="Glisser pour déplacer">${hl.has(x.id) ? `<span class="dot"></span>` : ""}${ic("drag", "#9aa3b5", 22)}</div>${warnBtn(x, st)}${photoBadge(x, st)}
       <div class="txt" data-act="edit" data-id="${x.id}"><b>${esc(x.name)}</b>${extra}</div>${price != null ? `<span class="lprice">${money(price)}</span>` : ""}${buttons(x, st, status)}</div>`;
   }
@@ -608,7 +620,8 @@
     const priced = [...lp.values()], n = rows.length, p = priced.length;
     const label = `<b>${n}</b> ` + (!p ? `produit${n > 1 ? "s" : ""}`
       : `produit${n > 1 ? "s" : ""} pour <b>${money(priced.reduce((a, c) => a + c, 0))}</b>` + (p < n ? ` <small class="est">(${p} article${p > 1 ? "s" : ""})</small>` : ""));
-    let html = countBar(rows.length, label, keys, status === "todo" ? `<button class="btn-grad tall right" data-act="add">+ Ajouter</button>` : "");
+    // 2.9.5 (Pascal, option B) : petit bouton « Scanner » à droite de « + Ajouter »
+    let html = countBar(rows.length, label, keys, status === "todo" ? `<button class="btn-grad tall right" data-act="add">+ Ajouter</button><button class="btn-line tall scanb" data-act="scanadd">${ic("scan", BLUE, 20)}Scanner</button>` : "");
     if (!cs.length) return html + `<div class="empty">${status === "todo" ? "Rien à prendre." : status === "later" ? "Rien de reporté." : "Rien dans le caddie."}</div>`;
     const closed = new Set(S().closed);
     html += `<div class="grid">`;
@@ -1216,7 +1229,7 @@
     return out.sort((a, b) => a[0] - b[0]).slice(0, max).map(a => a[1]);
   }
 
-  function itemDialog(st, x) {
+  function itemDialog(st, x, startScan) {
     const todo = st.isTodo, isNew = !x;
     x = x || { name: "", qty: 1, unit: "piece", brand: "", to: st.isAction ? "" : S().ident.dev, prio: 2, due: 0, req: "" };
     // dates : 0 = aucune ; chacune s'efface par sa croix (2.5.6)
@@ -1247,7 +1260,7 @@
         <div style="display:flex;gap:12px;align-items:center"><label class="fld" style="width:120px"><span class="flab">Quantité</span><input type="number" id="qty" min="0" step="any" value="${esc(num(x.qty).replace(",", "."))}"></label>
         <div class="chips" id="unit">${[["piece", "Pièces"], ["kg", "Kg"], ["l", "L"]].map(([u, l]) => `<button data-u="${u}" class="${u === unit ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
       <div class="phrow"><div class="fld box"><span class="flab">Photos et documents</span><div class="phs" id="phs"></div></div><button class="colwide" data-x="color"><i style="background:${swatch(col)}"></i>Couleur</button></div>
-      ${!todo && isNew ? `<button class="btn-line wide" data-x="scan">${ic("scan", BLUE, 20)} Scanner un code-barres</button>` : ""}`);
+      `);
     d.classList.add("fiche");
     capInput(d.querySelector("#nm"));
     // 2.8.5 (Pascal) : Description = aperçu mis en forme ; un clic l'ouvre en grand avec l'éditeur des notes
@@ -1344,10 +1357,9 @@
       if (b.dataset.sg) fill(sugg[+b.dataset.sg]);
       if (b.dataset.x === "addph") d.querySelector("#phf").click();
       if (b.dataset.doc) { const t = st.tickets.find(t => t.id === b.dataset.doc); if (t) openDoc(st, t); }
-      if (b.dataset.x === "scan") scanProduct(p => { code = p.code; source = p.source; fillScan(p); });
       if (b.dataset.x === "prices") { persist(); priceChart(d.querySelector("#nm").value.trim(), drawLast, itemId ? { listId: st.id, itemId, store: st.store } : null); }
       if (b.dataset.x === "color") colorDialog("Couleur", col, c => { col = c; b.querySelector("i").setAttribute("style", "background:" + swatch(c)); later(); });
-      if (b.dataset.x === "cancel") { persist(); close(); render(); }
+      if (b.dataset.x === "cancel") { persist(); close(); done(); }
       if (b.dataset.x === "del") { clearTimeout(timer); if (itemId) LU.deleteItem(st.id, itemId); close(); render(); }
       if (b.dataset.u || b.dataset.p || b.dataset.day || b.dataset.q || b.dataset.x === "clr" || b.dataset.sg) later();
     });
@@ -1369,7 +1381,11 @@
     d.addEventListener("change", later);
     const snap = () => JSON.stringify([...d.querySelectorAll("input,select,textarea")].map(e => e.value).concat([unit, pr, dates.due, dates.asked, col]));
     lastSnap = snap();
-    modal.querySelector(".veil").addEventListener("mousedown", e => { if (e.target.dataset.veil) persist(); }, true);
+    modal.querySelector(".veil").addEventListener("mousedown", e => { if (e.target.dataset.veil) { persist(); setTimeout(() => { if (!modal.contains(d)) done(); }, 0); } }, true);
+    // 2.9.5 : nouveau produit : la liste se recentre sur lui
+    function done() { if (isNew && !todo && itemId && (S().lists[st.id])) focusItem(itemId); else render(); }
+    // 2.9.5 : bouton « Scanner » de la liste : la fiche s'ouvre sur la caméra ; scan annulé avant toute saisie = fiche fermée
+    if (startScan) scanProduct(p => { code = p.code; source = p.source; fillScan(p); }, () => { if (!itemId && !d.querySelector("#nm").value.trim()) close(); });
     function persist() {
       clearTimeout(timer);
       {
@@ -1648,11 +1664,11 @@
   const fmtName = r => { const f = r.getBarcodeFormat(); return typeof f === "number" ? (ZNAMES[f] || "CODE_128") : String(f); };
   /** Ouvre la webcam et rend le premier code lu : cb(code, format). */
   /** roll (2.7.12, produits) : icône pellicule en bas à gauche de l'image : le code est lu sur une image choisie sur le PC. */
-  async function scanCode(title, cb, roll = false) {
+  async function scanCode(title, cb, roll = false, onCancel = null) {
     const d = overlay(`<div class="dh"><h2>${esc(title)}</h2><button class="icon-del" data-x="x" aria-label="Fermer">${ic("x", "#4a5370", 24)}</button></div>
       <div class="cam"><video id="v" playsinline muted></video><div class="aim"></div>${roll ? `<button class="roll" data-x="roll" aria-label="Lire le code sur une image" title="Lire le code sur une image">${ic("img", "#fff", 28)}</button><input type="file" id="rollf" accept="image/*" hidden>` : ""}</div><div class="muted" id="cs">Visez le code-barres avec la webcam${roll ? ", ou choisissez une image" : ""}.</div>`, "scan");
     let reader = null, done = false;
-    d.onclose = () => { done = true; try { reader && reader.reset(); } catch {} };
+    d.onclose = () => { const was = done; done = true; if (!was && onCancel) onCancel(); try { reader && reader.reset(); } catch {} };
     d.addEventListener("click", e => { if (e.target.closest("[data-x='x']")) d.close(); if (e.target.closest("[data-x='roll']")) d.querySelector("#rollf").click(); });
     if (roll) d.querySelector("#rollf").addEventListener("change", async e => {
       const f = e.target.files[0]; e.target.value = ""; if (!f || done) return;
@@ -1741,7 +1757,7 @@
     const seen = new Set(); return { found: found.filter(p => { const k = (p.name.trim() + "|" + p.brand.trim()).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }), offA };
   }
   /** Scanner un produit : code → bases → choix à confirmer → cb(produit) ; « retour à la saisie manuelle » partout. */
-  function scanProduct(cb) {
+  function scanProduct(cb, onCancel) {
     scanCode("Scanner un code-barres", async (code0, fmt) => {
       const code = fmt === "UPC_E" ? (upcEtoA(code0) || code0) : code0; // UPC-E déplié en UPC-A (2.7.11)
       // 2.8.0 : code déjà scanné et fiche remplie : rappelée sans aucun appel en ligne
@@ -1770,7 +1786,7 @@
           <div class="acts">${noAnswer ? `<button class="btn-line" data-x="retry">Réessayer</button>` : ""}<button class="btn-line" data-x="manual">${found.length ? "Retour à la saisie manuelle" : "Saisir à la main"}</button></div>`;
       }
       run();
-    }, true);
+    }, true, onCancel);
   }
 
   // ------------------------------------------------------------ Mes cartes (comme ui/Cards.kt)
@@ -2277,6 +2293,7 @@
       case "postpone": postponeDialog(st, st.items.find(x => x.id === id)); break;
       case "edit": itemDialog(st, st.items.find(x => x.id === id)); break;
       case "add": if (!proBlocked("item", st.id)) itemDialog(st, null); break;
+      case "scanadd": if (!proBlocked("item", st.id)) itemDialog(st, null, true); break;
       case "fold": { if (dragging) return; const c = new Set(S().closed); c.has(v) ? c.delete(v) : c.add(v); S().closed = [...c]; LU.save(); render(); break; }
       case "catmenu": e.stopPropagation(); menu(el, [{ label: "Couleur", dot: true, run: () => catColor(v) }, { label: v === OTHER ? "Supprimer les produits" : "Supprimer la catégorie", red: true, run: () => deleteCategoryAsk(st, v) }]); break;
       case "headmenu": {
