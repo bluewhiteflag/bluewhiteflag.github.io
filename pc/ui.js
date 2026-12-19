@@ -2432,6 +2432,9 @@
   /** Euros à la française : 12,30 € (−0,50 € pour une remise). */
   function eur(d) { return money(Math.round(d * 100)); }
   const priceIn = p => { const c = Math.round(p * 100); return Math.floor(c / 100) + (lang() === "en" ? "." : ",") + String(c % 100).padStart(2, "0"); };
+  /** 2.9.4 : nombre de pièces d'une ligne (1 pour un article pesé) et poids affiché « 0,850 kg ». */
+  const pieces = ln => ln.w > 0 ? 1 : Math.max(1, ln.q || 1);
+  const weightTxt = ln => { const g = Math.round(ln.w * 1000); return Math.floor(g / 1000) + (lang() === "en" ? "." : ",") + String(g % 1000).padStart(3, "0") + (ln.u === "l" ? " L" : " kg"); };
   const capS = v => String(v || "").replace(/^\s*\S/, c => c.toUpperCase());
   /** Enregistre et applique les correspondances (comme Repo.saveMatch) ; rend [validées, ajoutées, annulées]. */
   function saveMatch(listId, ticketId, m) {
@@ -2445,23 +2448,28 @@
       const x = r.it ? st.items.find(i => i.id === r.it) : null;
       if (r.v && !r.on) { // annuler
         if (x) {
-          if (r.f) LU.deleteItem(listId, x.id); else LU.editItem(listId, x.id, { name: r.o || x.name, qty: x.qty, unit: x.unit, brand: withoutNote(x.brand || "", r.no || "") });
+          // 2.9.4 : quantité d'avant le ticket remise (oq « 2|piece »)
+          const oq = String(r.oq || "").split("|"), oqn = parseFloat(oq[0]);
+          if (r.f) LU.deleteItem(listId, x.id); else LU.editItem(listId, x.id, { name: r.o || x.name, qty: isNaN(oqn) ? x.qty : oqn, unit: oq.length === 2 ? oq[1] : x.unit, brand: withoutNote(x.brand || "", r.no || "") });
           if ((st.prices || []).some(p => p.item === x.id && p.key === ticketId)) LU.setPrice(listId, x.id, ticketId, -1);
         }
         undone++;
         if (r.f) { delete r.it; r.f = false; } else r.l = r.o || r.l;
-        r.v = false; delete r.o; delete r.a; delete r.no;
+        r.v = false; delete r.o; delete r.a; delete r.no; delete r.oq;
       } else if (r.on && !r.v && r.ln) { // valider (2.7.11 : nom du côté coché ; prix et magasin toujours du ticket)
         const name = capS(String(LUReceipt.kept(r) || "").trim()) || capS(String(r.n || "").trim()) || r.ln.n;
         // 2.8.0 : le prix va dans « Derniers prix » (op price), plus dans la Description
-        const cents = Math.round(r.ln.p * 100), day = dayOfFr(m.d);
+        // 2.9.4 : prix d'une pièce (jamais divisé au kg ou au L) ; quantité du ticket (pièces, ou poids d'un article pesé)
+        const cents = Math.round(LUReceipt.each(r.ln) * 100), day = dayOfFr(m.d);
         if (r.it && x) {
-          LU.editItem(listId, x.id, { name, qty: x.qty, unit: x.unit, brand: x.brand || "" });
+          const [q, u] = r.ln.w > 0 ? [r.ln.w, r.ln.u === "l" ? "l" : "kg"] : x.unit === "piece" ? [r.ln.q || 1, "piece"] : [x.qty, x.unit];
+          LU.editItem(listId, x.id, { name, qty: q, unit: u, brand: x.brand || "" });
+          if (q !== x.qty || u !== x.unit) r.oq = x.qty + "|" + x.unit; else delete r.oq;
           LU.setPrice(listId, x.id, ticketId, cents, day, m.s);
           if (categoryOf(x) === OTHER) { const g = guess(r.ln.n); if (g) setCategory(name, g); }
           Object.assign(r, { v: true, o: x.name, a: name }); delete r.no; done++;
         } else {
-          const id = LU.addItem(listId, { name, qty: r.ln.q || 1, unit: "piece", brand: "" });
+          const id = LU.addItem(listId, r.ln.w > 0 ? { name, qty: r.ln.w, unit: r.ln.u === "l" ? "l" : "kg", brand: "" } : { name, qty: r.ln.q || 1, unit: "piece", brand: "" });
           LU.setStatus(listId, id, "cart");
           LU.setPrice(listId, id, ticketId, cents, day, m.s);
           Object.assign(r, { it: id, f: true, n: name, v: true, a: name }); delete r.no; added++;
@@ -2474,7 +2482,7 @@
       }
       // validée dont le prix a été corrigé ici (seul endroit où un prix se modifie)
       if (r.on && r.v && r.ln && r.it) {
-        const cur = (st.prices || []).find(p => p.item === r.it && p.key === ticketId), c = Math.round(r.ln.p * 100);
+        const cur = (st.prices || []).find(p => p.item === r.it && p.key === ticketId), c = Math.round(LUReceipt.each(r.ln) * 100);
         if (cur && cur.cents !== c) LU.setPrice(listId, r.it, ticketId, c, dayOfFr(m.d), m.s);
       }
       return r;
@@ -2510,7 +2518,7 @@
         return `<button class="mc me" data-pick="L" data-i="${i}">Nouveau produit<br>(choisir…)</button>`;
       }
       if (!r.ln) return `<button class="mc me" data-pick="T" data-i="${i}">Pas sur le ticket<br>(choisir…)</button>`;
-      return `<div class="mc ${pair && keepT ? "keep" : keepL ? "lose" : ""}"><div class="mbox"><div><input type="text" data-r="n" data-i="${i}" value="${esc(r.n || "")}" maxlength="120"><small class="pedit">${(r.ln.q || 1) > 1 ? r.ln.q + " × " : ""}${lang() === "en" ? "€" : ""}<input type="text" inputmode="decimal" data-price="${i}" value="${priceIn(r.ln.p)}" aria-label="Prix">${lang() === "en" ? "" : " €"}</small><small class="raw">${esc(r.ln.raw || "")}</small></div>${box(i, "T", keepT, pair ? "Garder le nom du ticket" : "Ajouter")}</div></div>`;
+      return `<div class="mc ${pair && keepT ? "keep" : keepL ? "lose" : ""}"><div class="mbox"><div><input type="text" data-r="n" data-i="${i}" value="${esc(r.n || "")}" maxlength="120"><small class="pedit">${pieces(r.ln) > 1 ? pieces(r.ln) + " × " : r.ln.w > 0 ? weightTxt(r.ln) + " · " : ""}${lang() === "en" ? "€" : ""}<input type="text" inputmode="decimal" data-price="${i}" value="${priceIn(LUReceipt.each(r.ln))}" aria-label="Prix">${lang() === "en" ? "" : " €"}${pieces(r.ln) > 1 ? `<span class="ptot" style="display:block">= ${eur(r.ln.p)}</span>` : ""}</small><small class="raw">${esc(r.ln.raw || "")}</small></div>${box(i, "T", keepT, pair ? "Garder le nom du ticket" : "Ajouter")}</div></div>`;
     };
     const line = i => {
       const r = rows[i], pair = LUReceipt.isPair(r);
@@ -2535,7 +2543,14 @@
     const redraw = () => { list.innerHTML = draw(); hd.innerHTML = head(); };
     list.addEventListener("input", e => {
       // 2.8.0 : le prix se corrige ici, et seulement ici (il va dans « Derniers prix »)
-      if (e.target.dataset.price) { const v = parseFloat(e.target.value.replace(",", ".")); if (!isNaN(v)) { rows[+e.target.dataset.price].ln.p = v; hd.innerHTML = head(); } return; }
+      // 2.9.4 : en pièces, on corrige le prix d'UNE pièce ; la ligne garde son total
+      if (e.target.dataset.price) {
+        const v = parseFloat(e.target.value.replace(",", ".")); if (isNaN(v)) return;
+        const ln = rows[+e.target.dataset.price].ln, n = pieces(ln);
+        ln.p = v * n; hd.innerHTML = head();
+        const t = e.target.parentElement.querySelector(".ptot"); if (t) t.textContent = "= " + eur(ln.p);
+        return;
+      }
       const k = e.target.dataset.r; if (!k) return; rows[+e.target.dataset.i][k] = capS(e.target.value);
     });
     list.addEventListener("click", e => {

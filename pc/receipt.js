@@ -23,6 +23,18 @@
   // prix en fin de ligne, suivi parfois du code TVA (« A », lu aussi « À »)
   const priceAtEnd = /(-?\d{1,4})\s?[,.]\s?(\d{2})\s*[%|]?\s*(?:€|EUR|E)?\s*(?:[\p{L}0-9*]{1,2})?\s*$/iu;
   const qtyTimes = /(\d{1,3})\s*[xX*×kK]\s*(\d{1,4})\s?[,.]\s?(\d{2})/;
+  // 2.9.4 : poids d'un article pesé, « 0,850 kg x 2,49 €/kg » ou « 1,120kg » (3 décimales : pesée, pas une contenance « 1,5L »)
+  const weightRe = /(\d{1,3})\s?[,.]\s?(\d{1,3})\s*(kg|l)\b(\s*[xX*×]\s*\d{1,4}\s?[,.]\s?\d{2}\s*(?:€|eur|e)?\s*(?:\/\s*(?:kg|l)\b)?)?/i;
+  /** Poids lu dans s : { index, len, w, u } ou null (comme Receipt.weightOf). */
+  const weightOf = s => {
+    const m = weightRe.exec(s); if (!m) return null;
+    if (m[2].length !== 3 && !(m[4] || "").trim()) return null;
+    const w = parseFloat(m[1] + "." + m[2]); if (!(w > 0)) return null;
+    return { index: m.index, len: m[0].length, w, u: m[3].toLowerCase() };
+  };
+  const cut = (s, o) => s.slice(0, o.index) + s.slice(o.index + o.len);
+  /** Prix d'une pièce (2.9.4) : 8,00 € pour 2 → 4,00 € ; un article pesé n'est jamais divisé. l : { price, qty, w } ou { p, q, w }. */
+  const each = l => { const p = l.price ?? l.p, q = l.qty ?? l.q ?? 1; return l.w > 0 || q <= 1 ? p : p / q; };
   const dateRe = /\b(\d{2})[/.-](\d{2})[/.-](\d{2}|\d{4})\b/;
   const NOT_ITEM = ["total", "sous total", "s total", "stotal", "tva", "cb", "carte", "especes", "espece", "rendu", "monnaie", "montant", "a payer",
     "net", "remise", "reduction", "fidelite", "avantage", "cagnotte", "ticket", "merci", "siret", "tel", "telephone", "articles",
@@ -43,13 +55,24 @@
       if (date == null) { const m = dateRe.exec(raw); if (m) { const y = m[3].length === 2 ? "20" + m[3] : m[3]; if (+m[1] >= 1 && +m[1] <= 31 && +m[2] >= 1 && +m[2] <= 12 && +y >= 2000 && +y <= 2100) date = `${m[1]}/${m[2]}/${y}`; } }
       const m = priceAtEnd.exec(raw);
       if (!m) {
+        // 2.9.4 : poids seul sous un article qui a déjà son prix (« 1,234 kg x 1,99 €/kg »)
+        const wo = weightOf(raw);
+        if (wo && letters(cut(raw, wo)) < 3) {
+          const l = out[out.length - 1];
+          if (l && !(l.w > 0) && (l.qty || 1) === 1) out[out.length - 1] = Object.assign({}, l, { w: wo.w, u: wo.u, raw: l.raw + " / " + raw });
+          pending = null; continue;
+        }
         const n = trimCh(raw, " -*:.>»").replace(/\s{2,}/g, " ");
         pending = letters(n) >= 3 && !notItem(n) && !dateRe.test(n) ? n : null;
         continue;
       }
       const price = parseFloat(m[1] + "." + m[2]); if (isNaN(price)) continue;
       let name = raw.slice(0, m.index).trim();
-      const q = qtyTimes.exec(name);
+      // 2.9.4 : article pesé : le poids est retiré du nom, le prix de la ligne vaut pour ce poids
+      const wo = weightOf(name);
+      if (wo) name = cut(name, wo).trim();
+      const wu = wo ? { w: wo.w, u: wo.u } : {};
+      const q = wo ? null : qtyTimes.exec(name);
       if (q) name = (name.slice(0, q.index) + name.slice(q.index + q[0].length)).trim();
       name = trimCh(name, " -*:.€").replace(/\s{2,}/g, " ");
       // 2.7.5 : après la ligne TOTAL, plus aucun article (paiement, TVA, bons de réduction…)
@@ -63,14 +86,14 @@
       if (price <= 0) { skipped.push({ name: name || raw, price: -Math.abs(price), raw, qty: 1 }); continue; }
       const n = q ? Math.min(99, Math.max(1, parseInt(q[1], 10) || 1)) : 1;
       if (letters(name) < 3) {
-        if (pending) out.push({ name: pending, price, raw: pending + " / " + raw, qty: n });
+        if (pending) out.push(Object.assign({ name: pending, price, raw: pending + " / " + raw, qty: n }, wu));
         else if (q && out.length) { const l = out[out.length - 1]; out[out.length - 1] = { name: l.name, price, raw: l.raw + " / " + raw, qty: n }; }
         else skipped.push({ name: raw, price, raw, qty: 1 });
         pending = null; continue;
       }
       pending = null;
       if (notItem(name)) { skipped.push({ name, price, raw, qty: 1 }); continue; }
-      out.push({ name, price, raw, qty: n });
+      out.push(Object.assign({ name, price, raw, qty: n }, wu));
     }
     return { lines: out, date, total, count, skipped };
   }
@@ -127,7 +150,7 @@
     pairs.sort((a, b) => b[2] - a[2]);
     const byLine = new Map(), used = new Set();
     for (const [i, x, s] of pairs) if (!byLine.has(i) && !used.has(x.id)) { byLine.set(i, [x, s]); used.add(x.id); }
-    const ln = l => ({ n: l.name, p: l.price, raw: l.raw || "", q: l.qty || 1 });
+    const ln = l => Object.assign({ n: l.name, p: l.price, raw: l.raw || "", q: l.qty || 1 }, l.w > 0 ? { w: l.w, u: l.u } : {});
     const out = read.lines.map((l, i) => {
       const m = byLine.get(i), nice = niceName(l.name) || "Article";
       if (m) { const pr = Math.min(100, Math.max(1, Math.round(m[1] * 100))); return { it: m[0].id, l: m[0].name, ln: ln(l), n: nice, pr, on: pr >= 80, v: false }; }
@@ -142,7 +165,7 @@
     return [gone, now];
   }
 
-  const api = { rows, parse, propose, priceNote, niceName, score, matchRows, rank, kept, isPair, leftOnly, rightOnly, replacedNames };
+  const api = { each, rows, parse, propose, priceNote, niceName, score, matchRows, rank, kept, isPair, leftOnly, rightOnly, replacedNames };
   G.LUReceipt = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
