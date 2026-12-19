@@ -66,7 +66,7 @@
     });
     var fallback = location.origin + location.pathname.replace(/carte\/?$/, '');
     document.getElementById('open').href =
-      'intent://carte#Intent;scheme=uncaddie;package=fr.pascal.listecourses;S.c=' + encodeURIComponent(frag) +
+      'intent://carte#Intent;scheme=uncaddie;S.c=' + encodeURIComponent(frag) +
       ';S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
     // ListUp sur PC est sur le même site : la page du PC reprend les cartes à son ouverture
     document.getElementById('pc').onclick = function () {

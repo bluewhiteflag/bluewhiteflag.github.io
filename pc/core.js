@@ -748,7 +748,8 @@
     if (what === "list") return proCount(arg) < PRO.LISTS ? null : "lists:" + arg;
     const L = S.lists[arg]; if (!L) return null;
     const st = state(L); if (listPro(st)) return null;
-    if (what === "item") return st.kindKey !== "shop" || st.items.length < PRO.ITEMS ? null : "items";
+    // listes d'exemple : jamais limitées en articles (Pascal 19/12)
+    if (what === "item") return st.kindKey !== "shop" || ((S.lay || {}).ex || {})[st.id] || st.items.length < PRO.ITEMS ? null : "items";
     if (what === "invite") return st.members.filter(m => m.active).length < PRO.PEOPLE ? null : "people";
     return null;
   }
