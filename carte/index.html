@@ -71,7 +71,7 @@
     // ListUp sur PC est sur le même site : la page du PC reprend les cartes à son ouverture
     document.getElementById('pc').onclick = function () {
       try { localStorage.setItem('listup-pc-import', frag); } catch (e) {}
-      location.href = '../pc/';
+      location.href = '../listup/pc/';
     };
     if (!/Android/i.test(navigator.userAgent)) { document.getElementById('open').hidden = true; document.getElementById('dl').hidden = true; }
   })();

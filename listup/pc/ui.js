@@ -2101,7 +2101,7 @@
       if (b.dataset.x === "pro") proView();
       // 2.9.3 (Pascal) : la ligne Blue White Flag ouvre la page de l'éditeur (logo en grand, nom, contact), comme sur le téléphone
       if (b.dataset.x === "bwf") {
-        const w = overlay(`<button class="aclose bwfx" data-y="x" aria-label="${tr("Fermer")}">${ic("x", "#fff", 24)}</button>
+        const w = overlay(`<button class="aclose bwfx" data-y="x" aria-label="${tr("Fermer")}">${ic("x", "#9aa3b5", 24)}</button>
           <div class="bwfmid" translate="no"><img src="bwf-grand.png" alt="Blue White Flag"><div>Blue White Flag</div></div>
           <div class="bwfct"><span>${tr("Contact")}</span><a href="mailto:bluewhiteflag48@gmail.com">bluewhiteflag48@gmail.com</a></div>`, "bwfpage");
         w.addEventListener("click", ev => { if (ev.target.closest('[data-y="x"]')) w.close(); });
