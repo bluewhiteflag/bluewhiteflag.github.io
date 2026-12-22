@@ -77,6 +77,10 @@
     clip: "M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z",
     moreh: "M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
     docscan: "M7 3H4v3H2V1h5v2zm15 3V1h-5v2h3v3h2zM7 21H4v-3H2v5h5v-2zm13-3v3h-3v2h5v-5h-2zM17 6H7v12h10V6zm2 12c0 1.1-.9 2-2 2H7c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2v12zM15 8H9v2h6V8zm0 3H9v2h6v-2zm0 3H9v2h6v-2z",
+    upload: "M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z",
+    download: "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z",
+    key: "M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z",
+    okc: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
     lock: "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z",
     sun: "M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7 1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91 1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z",
     copy: "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
@@ -779,7 +783,6 @@
     }
     if (x) head.insertBefore(x, head.firstChild);
     const h2 = head.querySelector("h2"); if (h2) h2.style.flex = "1";
-    formUndo(dlg, head, h2);
     if (ok) {
       const label = ok.textContent.trim() || "Valider";
       ok.className = "okchk" + (ok.classList.contains("btn-red") ? " red" : "");
@@ -789,54 +792,6 @@
       if (!acts.querySelector("button,input,select,a")) acts.remove();
     }
     return dlg;
-  }
-  /**
-   * 2.8.2 (Pascal) : ↶ ↷ (et Ctrl+Z / Ctrl+Y) dans toute fenêtre où l'on écrit, comme ui/Undo.kt du téléphone.
-   * Retient les champs (sauf codes et mots de passe) ; dlg.undoExtra = { get, set } ajoute l'état propre à la fenêtre
-   * (unité, priorité, dates, couleur de la fiche…). Une frappe continue (moins de 0,8 s) compte pour un seul pas.
-   */
-  function formUndo(dlg, head, h2) {
-    if (head.querySelector('[data-x="undo"]')) return; // notes : historique propre
-    const fields = () => [...dlg.querySelectorAll("input,textarea,select")].filter(f => !/^(password|file|hidden|button|submit)$/.test(f.type) && !f.classList.contains("code4"));
-    if (!fields().length) return;
-    const key = (f, i) => f.id || f.name || "#" + i, isChk = f => f.type === "checkbox" || f.type === "radio";
-    const snap = () => { const o = {}; fields().forEach((f, i) => { o[key(f, i)] = isChk(f) ? f.checked : f.value; }); return JSON.stringify([o, dlg.undoExtra ? dlg.undoExtra.get() : null]); };
-    const mk = (k, label, keys) => { const b = document.createElement("button"); b.className = "icon-del undo"; b.dataset.u2 = k; b.disabled = true; b.setAttribute("aria-label", label); b.title = `${label} (${keys})`; b.innerHTML = ic(k, BLUE, 24); return b; };
-    const ub = mk("undo", "Retour arrière", "Ctrl+Z"), rb = mk("redo", "Retour avant", "Ctrl+Y");
-    if (h2 && h2.parentNode === head) h2.after(ub, rb); else head.append(ub, rb);
-    let cur = null, back = [], fwd = [], last = 0, busy = false;
-    const refresh = () => { ub.disabled = !back.length; rb.disabled = !fwd.length; };
-    const record = () => {
-      if (busy) return; const v = snap(); if (cur === null) { cur = v; return; } if (v === cur) return;
-      const now = Date.now(); if (!back.length || now - last >= 800) { back.push(cur); if (back.length > 200) back.shift(); }
-      cur = v; last = now; fwd = []; refresh();
-    };
-    const restore = v => {
-      busy = true; const [o, ex] = JSON.parse(v);
-      fields().forEach((f, i) => {
-        const k = key(f, i); if (!(k in o)) return;
-        if (isChk(f) ? f.checked === o[k] : f.value === o[k]) return;
-        if (isChk(f)) f.checked = o[k]; else f.value = o[k];
-        f.dispatchEvent(new Event(f.tagName === "SELECT" || isChk(f) ? "change" : "input", { bubbles: true }));
-      });
-      if (dlg.undoExtra && ex !== null) dlg.undoExtra.set(ex);
-      busy = false; cur = snap(); last = 0; refresh();
-    };
-    const undo = () => { const p = back.pop(); if (p === undefined) return; fwd.push(cur); restore(p); };
-    const redo = () => { const n = fwd.pop(); if (n === undefined) return; back.push(cur); restore(n); };
-    setTimeout(record, 0);
-    dlg.addEventListener("input", record); dlg.addEventListener("change", record);
-    dlg.addEventListener("click", e => {
-      const b = e.target.closest("[data-u2]");
-      if (b) { e.stopPropagation(); if (b.dataset.u2 === "undo") undo(); else redo(); return; }
-      setTimeout(record, 0);
-    }, true);
-    dlg.addEventListener("keydown", e => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-      const k = e.key.toLowerCase();
-      if (k === "z" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); undo(); }
-      else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); e.stopPropagation(); redo(); }
-    });
   }
   modal.addEventListener("mousedown", e => { if (e.target.dataset && e.target.dataset.veil) close(); });
   // 2.7.7 (Pascal) : œil / œil barré pour afficher ou cacher le code d'une note verrouillée
@@ -1368,17 +1323,6 @@
     // enregistrement continu : 0,8 s après le dernier changement, et à la fermeture
     let itemId = isNew ? null : x.id, timer = 0, lastSnap = null;
     const later = () => { clearTimeout(timer); timer = setTimeout(persist, 800); };
-    // 2.8.2 : ↶ ↷ : l'état hors champs de saisie (unité, priorité, dates, couleur, code lu)
-    d.undoExtra = {
-      get: () => [unit, pr, dates.due, dates.asked, col, code, source, ray],
-      set: v => {
-        [unit, pr, dates.due, dates.asked, col, code, source, ray] = v;
-        d.querySelectorAll("#unit button").forEach(y => y.classList.toggle("on", y.dataset.u === unit));
-        d.querySelectorAll("#prio button").forEach(y => { const on = +y.dataset.p === pr; y.classList.toggle("on", on); y.style.background = on ? prio(pr)[1] : ""; y.style.borderColor = on ? prio(pr)[1] : ""; });
-        const cb = d.querySelector('.colwide i'); if (cb) cb.setAttribute("style", "background:" + swatch(col));
-        showDue(); drawLast(); later();
-      },
-    };
     d.addEventListener("input", e => { later(); if (e.target.id === "nm") drawLast(); });
     d.addEventListener("change", later);
     const snap = () => JSON.stringify([...d.querySelectorAll("input,select,textarea")].map(e => e.value).concat([unit, pr, dates.due, dates.asked, col]));
@@ -2078,7 +2022,7 @@
 
   // ------------------------------------------------------------ Paramètres, ex À propos (comme ui/About.kt)
   function aboutView() {
-    // 2.8.0 (comme ui/About.kt) : version sous « ListUp », Partager + mini QR (le PC n'a pas de Sauvegarde)
+    // 2.8.0 (comme ui/About.kt) : version sous « ListUp », Partager + mini QR ; 2.9.11 : Sauvegarde (09b-sauvegarde.js)
     const flag = l => l === "fr" ? `<svg viewBox="0 0 3 2" width="36" height="24"><rect width="1" height="2" fill="#0055A4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#EF4135"/></svg>`
       : `<svg viewBox="0 0 19 10" width="36" height="24">${[...Array(13)].map((_, i) => `<rect y="${i * 10 / 13}" width="19" height="${10 / 13 + 0.02}" fill="${i % 2 ? "#fff" : "#B22234"}"/>`).join("")}<rect width="7.6" height="${70 / 13}" fill="#3C3B6E"/>${[...Array(20)].map((_, k) => `<circle cx="${7.6 * ((k % 5) + .5) / 5}" cy="${(70 / 13) * (Math.floor(k / 5) + .5) / 4}" r=".28" fill="#fff"/>`).join("")}</svg>`;
     // 2.9.9 (Pascal) : une ligne de tuiles ; types de listes, cartes, exemples et langue sont dans la fenêtre Options
@@ -2089,6 +2033,7 @@
         <div class="akinds"><div>${tile("options", "widgets", "Options")}${tile("name", "person", esc((LU.S.ident && LU.S.ident.name) || "?"), true)}${cardsOn() ? tile("mycards", "card", "Mes cartes") : ""}</div></div>
         ${proAboutRow()}
         <div class="ashare"><button class="ash" data-x="share">${ic("sharei", "#fff", 22)}<span>Partager l’application</span></button><button class="amq" data-x="qr" aria-label="Agrandir le QR code"><img src="qr.png" alt=""><span class="alp">${ic("search", "#fff", 14)}</span></button></div>
+        ${backupRow()}
         <button class="abwf" data-x="bwf" translate="no"><img src="bwf.png" alt="">Blue White Flag</button>
       </div>`;
     // fenêtre Options (comme OptionsDialog de About.kt) : au moins un type reste coché ; rien n'est supprimé
@@ -2130,6 +2075,7 @@
       }
       if (b.dataset.x === "share") shareTextOut(tr("📲 ListUp, l’appli de listes partagées (Android) :") + "\nhttps://bluewhiteflag.github.io/");
       if (b.dataset.x === "options") options();
+      if (b.dataset.x === "backup") backupView(() => { d.innerHTML = draw(); });
       // 2.8.8 (Pascal) : tuile du prénom ; le changement part au téléphone, qui le diffuse dans les listes
       if (b.dataset.x === "name") {
         const n = dialog(`<div class="dh"><h2>Votre nom</h2><button class="icon-del" data-x="ok" aria-label="Valider" title="Valider">${ic("check", BLUE, 26)}</button></div>
@@ -2380,6 +2326,148 @@
       case "unlink": askConfirm("Délier ce PC ?", "Ses listes et réglages y seront effacés (pas sur le téléphone).", "Délier", () => { toast("Déliaison…"); LU.unlink(); }); break;
     }
   });
+  // ------------------------------------------------------------ Sauvegarde (2.9.11, comme ui/BackupScreen.kt ; fichier .lup : backup.js)
+  const LUP = [{ description: "Sauvegarde ListUp", accept: { "application/octet-stream": [".lup"] } }];
+  function sizeLabel(b) { const m = b / 1048576; return m >= 10 ? Math.floor(m) + " Mo" : m >= 1 ? m.toFixed(1).replace(".", ",") + " Mo" : Math.max(1, Math.floor(b / 1024)) + " ko"; }
+  const longDay = t => new Date(t).toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "long" });
+  function backupWhen(t) {
+    const day = x => { const d = new Date(x); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000; };
+    const n = day(Date.now()) - day(t), w = n === 0 ? tr("aujourd’hui") : n === 1 ? tr("hier") : longDay(t);
+    return (lang() === "en" ? w[0].toUpperCase() + w.slice(1) : w) + " " + new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  }
+  /** Ligne « Sauvegarde » des Paramètres : date du dernier export depuis ce PC. */
+  function backupRow() {
+    const b = LU.S.bk;
+    return `<button class="arow bkrow" data-x="backup">${ic("upload", "#9fc2ff", 24)}<span class="grow">Sauvegarde${b ? `<small>${esc(backupWhen(b.at))}</small>` : ""}</span>${ic("chevr", "#9fc2ff", 24)}</button>`;
+  }
+  const bkHead = (title, x = "x") => `<div class="dh"><h2>${title}</h2><button class="icon-del" data-x="${x}" aria-label="Fermer" title="Fermer">${ic("x", "#4a5370", 24)}</button></div>`;
+  const pwField = (id, label, eye) => `<label class="bkl">${label}<span class="codew"><input type="password" id="${id}" autocomplete="new-password">${eye ? `<button type="button" class="eye" data-eye="${eye}" aria-label="Afficher" title="Afficher">${ic("eye", BLUE, 22)}</button>` : ""}</span></label>`;
+  function say(text) {
+    const d = overlay(`<div>${text}</div><button class="btn-grad big" data-x="x">OK</button>`, "bksay");
+    d.addEventListener("click", e => { if (e.target.closest("[data-x]")) d.close(); }); d.querySelector("button").focus();
+  }
+  /** Fenêtre d'attente ; ne se ferme que par la fonction rendue. */
+  function working(title) {
+    const d = overlay(`<h2>${title}</h2><progress max="1" value="0"></progress>`, "bksay"), end = d.close; d.close = () => {};
+    return { set: p => { d.querySelector("progress").value = p; }, end };
+  }
+
+  /** Choisir le mot de passe, ou le modifier (l'actuel est demandé). */
+  function backupPassword(change, onDone) {
+    const d = overlay(`<div class="dh"><h2>${change ? "Modifier le mot de passe" : "Choisir un mot de passe"}</h2></div>
+      ${change ? pwField("bkc", "Mot de passe actuel", "bkc,bk1,bk2") : ""}${pwField("bk1", change ? "Nouveau" : "Mot de passe", change ? "" : "bk1,bk2")}${pwField("bk2", "Confirmer")}
+      <div class="codeerr" hidden></div>
+      <div class="bkwarn">${ic("warn", "#d93025", 20)}<span>Sans lui, la sauvegarde ne peut pas être ouverte. Note-le.</span></div>
+      <div class="acts"><button data-x="no">Annuler</button><button data-x="ok" disabled>Valider</button></div>`);
+    const v = id => { const e = d.querySelector("#" + id); return e ? e.value : ""; }, ok = d.querySelector('[data-x="ok"]'), er = d.querySelector(".codeerr");
+    const fail = t => { er.textContent = t ? tr(t) : ""; er.hidden = !t; };
+    const upd = () => { ok.disabled = !(v("bk1") && v("bk1") === v("bk2") && (!change || v("bkc"))); fail(v("bk2") && v("bk1") !== v("bk2") ? "Les deux saisies sont différentes" : ""); };
+    const go = async () => {
+      if (ok.disabled) return; ok.disabled = true;
+      try {
+        if (change && await LU.backup.password() !== v("bkc")) { fail("Mot de passe incorrect"); return; }
+        await LU.backup.setPassword(v("bk1")); d.close(); onDone();
+      } catch (e) { fail(e.code ? e.message : "Sauvegarde impossible."); }
+    };
+    d.addEventListener("input", upd);
+    d.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT") go(); });
+    d.addEventListener("click", e => { const b = e.target.closest("[data-x]"); if (!b) return; if (b.dataset.x === "ok") go(); else d.close(); });
+    d.querySelector("input").focus();
+  }
+
+  function backupView(onClose) {
+    let hasPw = false;
+    const tile = (x, icon, name, main) => `<button class="bktile${main ? " main" : ""}" data-x="${x}">${ic(icon, main ? "#fff" : BLUE, 40)}<b>${name}</b><span>un fichier .lup</span></button>`;
+    const view = () => {
+      const b = LU.S.bk;
+      return `${bkHead("Sauvegarde")}
+        <div class="bklast"><span>Dernière sauvegarde</span><b>${b ? esc(backupWhen(b.at)) : "Aucune"}</b>${b ? `<small>${ic("okc", "#1f9d55", 14)}<span>${sizeLabel(b.size)}</span></small>` : ""}</div>
+        <div class="bktiles">${tile("export", "upload", "Exporter", true)}${tile("import", "download", "Importer", false)}</div>
+        <div class="bkpw"><i>${ic("key", BLUE, 24)}</i><span><b>Mot de passe</b><small>${hasPw ? "••••••••" : "Aucun"}</small></span><button class="icon-del" data-x="pw" aria-label="Modifier le mot de passe" title="Modifier le mot de passe">${ic("edit", BLUE, 24)}</button></div>`;
+    };
+    const d = overlay(view(), "backup");
+    const draw = () => { d.innerHTML = view(); topActs(d); };
+    const know = LU.backup.password().then(p => { hasPw = p !== null; draw(); });
+    d.onclose = onClose;
+    d.addEventListener("click", async e => {
+      const b = e.target.closest("[data-x]"); if (!b) return;
+      const x = b.dataset.x;
+      if (x === "x") return d.close();
+      await know;
+      if (x === "pw") backupPassword(hasPw, () => { hasPw = true; draw(); });
+      if (x === "export") { if (hasPw) backupExport(draw); else backupPassword(false, () => { hasPw = true; draw(); backupExport(draw); }); }
+      if (x === "import") backupImport();
+    });
+  }
+
+  async function backupExport(onDone) {
+    const at = Date.now(), name = LU.backup.fileName(at); let fh = null;
+    // la fenêtre « Enregistrer » d'abord : le navigateur ne l'accepte que juste après l'appui
+    if (window.showSaveFilePicker) {
+      try { fh = await showSaveFilePicker({ suggestedName: name, startIn: "downloads", types: LUP }); }
+      catch (e) { if (e.name === "AbortError") return; } // sinon (bloquée par l'entreprise…) : téléchargement ordinaire
+    }
+    const w = working("Sauvegarde en cours");
+    try {
+      const { blob, missing } = await LU.backup.make(at, w.set);
+      if (fh) { const s = await fh.createWritable(); await s.write(blob); await s.close(); }
+      else { const a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+      LU.backup.exported(at, blob.size); w.end(); onDone();
+      const d = overlay(`${ic("okc", "#1f9d55", 56)}<h2>Sauvegarde exportée</h2><div translate="no">${esc(fh ? fh.name : name)}</div>
+        <div class="bkwhere">${fh ? "" : ic("folder", "#5d6680", 20)}<span>${fh ? "" : "Téléchargements · "}${sizeLabel(blob.size)}</span></div>
+        ${missing ? `<div class="bkwarn">${ic("warn", "#d93025", 20)}<span>${missing > 1 ? missing + " photos ou documents non inclus" : "1 photo ou document non inclus"} : le téléphone doit être en ligne.</span></div>` : ""}
+        <button class="btn-grad big" data-x="x">OK</button>`, "bksay");
+      d.addEventListener("click", e => { if (e.target.closest("[data-x]")) d.close(); }); d.querySelector("button").focus();
+    } catch (e) {
+      console.warn("sauvegarde", e); w.end(); if (fh && fh.remove) fh.remove().catch(() => {});
+      say("Sauvegarde impossible.");
+    }
+  }
+
+  async function backupImport() {
+    let f = null;
+    if (window.showOpenFilePicker) {
+      try { f = await (await showOpenFilePicker({ startIn: "downloads", types: LUP, excludeAcceptAllOption: true }))[0].getFile(); }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    if (!f) f = await new Promise(ok => {
+      const i = document.createElement("input"); i.type = "file"; i.accept = ".lup";
+      i.onchange = () => ok(i.files[0]); i.oncancel = () => ok(null); i.click();
+    });
+    if (!f) return;
+    if (!await LU.backup.isBackup(f).catch(() => false)) { say(LU.backup.NOT_LUP); return; }
+    const d = overlay(`<div class="dh"><h2>Mot de passe du fichier</h2></div><div class="muted" translate="no">${esc(f.name)}</div>${pwField("bko", "Mot de passe", "bko")}<div class="codeerr" hidden></div>
+      <div class="acts"><button data-x="no">Annuler</button><button data-x="ok" disabled>Ouvrir</button></div>`);
+    const i = d.querySelector("#bko"), ok = d.querySelector('[data-x="ok"]'), er = d.querySelector(".codeerr");
+    const go = async () => {
+      if (ok.disabled) return; ok.disabled = true; er.hidden = true;
+      try { const p = await LU.backup.open(f, i.value); d.close(); backupPreview(p); }
+      catch (e) { er.textContent = tr(e.code ? e.message : "Ce fichier ne peut pas être ouvert"); er.hidden = false; ok.disabled = false; }
+    };
+    i.addEventListener("input", () => { ok.disabled = !i.value; er.hidden = true; });
+    i.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+    d.addEventListener("click", e => { const b = e.target.closest("[data-x]"); if (!b) return; if (b.dataset.x === "ok") go(); else d.close(); });
+    i.focus();
+  }
+
+  /** Ce que la sauvegarde ajouterait, puis « Ajouter au PC ». */
+  function backupPreview(p) {
+    const n = (v, l) => `<div><b>+${v}</b><span>${l}</span></div>`;
+    const d = overlay(`${bkHead("Importer")}
+      ${p.at ? `<div class="muted">Sauvegarde du ${esc(longDay(p.at))}</div>` : ""}
+      ${p.empty ? `<b>Rien ne manque sur ce PC.</b>` : `<b>Ce qui manque sur ce PC</b>
+        <div class="bkn">${n(p.names.length, "listes")}${n(p.items, "produits et tâches")}${n(p.files, "photos et documents")}${n(p.cards, "cartes")}</div>
+        ${p.names.length ? `<div class="sec">LISTES AJOUTÉES</div>${p.names.map(x => `<div class="bkname" translate="no">${esc(x)}</div>`).join("")}` : ""}`}
+      <div class="bkwhere left">${ic("lock", "#5d6680", 20)}<span>Rien n’est effacé ni remplacé.</span></div>
+      ${p.empty ? `<button class="btn-line big" data-x="x">Fermer</button>` : `<button class="btn-grad big" data-x="add">${ic("download", "#fff", 24)}<span>Ajouter au PC</span></button>`}`, "backup");
+    d.addEventListener("click", async e => {
+      const b = e.target.closest("[data-x]"); if (!b) return;
+      if (b.dataset.x === "x") return d.close();
+      b.disabled = true;
+      try { await LU.backup.apply(p); d.close(); render(); toast("Import terminé"); }
+      catch (x) { console.warn("import", x); d.close(); say(x.code ? x.message : "Ce fichier ne peut pas être ouvert"); }
+    });
+  }
   // ------------------------------------------------------------ tickets de caisse (2.7.4), comme ui/ReceiptScreen.kt
   // texte lu dans le navigateur par Tesseract (fichiers dans ocr/, chargés seulement à la première lecture, rien envoyé en ligne)
   let tessP = null;

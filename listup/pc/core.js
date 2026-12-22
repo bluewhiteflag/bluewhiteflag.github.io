@@ -8,7 +8,7 @@
  * synclist-bot) et parle par les relais, chiffré avec la clé de chaque liste.
  *
  * Canal personnel téléphone ↔ PC (clé du QR code) :
- *   PC → téléphone   {k:"hi", tid, ver, ua, lists:[{id,key,name}], gone:[ids]}   toutes les 20 s
+ *   PC → téléphone   {k:"hi", tid, ver, ua, lists:[{id,key,name}], gone:[ids], back:[ids]}   toutes les 20 s
  *   téléphone → PC   {k:"id", dev, name, lists:[…], gone:[…], org:{cats,prod}}   en réponse
  *   l'un ou l'autre  {k:"bye"}                                                    PC délié
  *   l'un ou l'autre  {k:"photo", id, i, c, d}                                     photo d'une carte (base64, en morceaux)
@@ -17,7 +17,7 @@
  */
 (function (G) {
   "use strict";
-  const VERSION = "2.9.10";
+  const VERSION = "2.9.11";
   const RELAYS = ["wss://nos.lol", "wss://relay.primal.net", "wss://relay.damus.io"];
   const KIND = 25050;
   const PIECE = 16000, CHUNK_OPS = 50;
@@ -144,9 +144,13 @@
   S.cards = S.cards || { list: [], del: {} }; S.ok = S.ok || []; S.connlog = S.connlog || []; S.handled = S.handled || []; S.notesRead = S.notesRead || {};
   // 2.6.8 : couleurs choisies, propres au téléphone et à ses PC ({clé: {c, at}}, c = 0 : aucune)
   S.col = S.col || {};
+  // 2.9.11 : listes revenues par une sauvegarde importée (id → date), que le téléphone croit encore supprimées
+  S.back = S.back || {};
   let saveTimer = 0;
   function save() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
   function saveNow() { clearTimeout(saveTimer); try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { console.warn("stockage", e); } }
+  /** Enregistre et vérifie que tout tient (le navigateur limite la place). */
+  function saveChecked() { clearTimeout(saveTimer); try { localStorage.setItem(STORE, JSON.stringify(S)); return true; } catch { return false; } }
   G.addEventListener && G.addEventListener("pagehide", saveNow);
 
   // ------------------------------------------------------------ fichiers (IndexedDB)
@@ -261,6 +265,7 @@
   }
   function deleteLocal(listId) {
     delete S.lists[listId]; S.gone[listId] = Date.now(); delete S.order[listId];
+    delete S.back[listId];
     save(); emit(); listsChanged();
   }
   function deleteList(listId) {
@@ -611,6 +616,7 @@
   function sayHi() {
     const gone = Object.keys(S.gone).filter(id => Date.now() - S.gone[id] < 30 * 86400000).map(id => ({ id, at: S.gone[id] }));
     queue(selfChan(), { k: "hi", tid: S.tid, ver: VERSION, ua: browserName(), lists: S.ident ? listRefs() : [], gone,
+      back: Object.keys(S.back).map(id => ({ id, at: S.back[id] })),
       lay: S.lay, cards: S.cards, col: S.col, need: [...missing] });
   }
   let onLinked = null, onUnlinked = null;
@@ -634,7 +640,8 @@
     (m.need || []).slice(0, 5).forEach(id => sendPhoto(id));
     missingPhotos();
     let added = false;
-    for (const id of m.gone || []) if (S.lists[id]) { delete S.lists[id]; S.gone[id] = Date.now(); added = true; }
+    for (const id of Object.keys(S.back)) if (!(m.gone || []).includes(id) || Date.now() - S.back[id] > 30 * 86400000) delete S.back[id];
+    for (const id of m.gone || []) if (S.lists[id] && !S.back[id]) { delete S.lists[id]; S.gone[id] = Date.now(); added = true; }
     for (const r of m.lists || []) {
       if (!r.id || !r.key || S.lists[r.id] || (m.gone || []).includes(r.id)) continue;
       if (S.gone[r.id] && Date.now() - S.gone[r.id] < 60000) continue; // supprimée ici à l'instant
@@ -767,6 +774,7 @@
     setStore, broadcastLayout, rememberProduct, conflicts, dismissConflict, keepAlert, cardPut, cardDelete, cardPhoto, setCardPhoto, setLay, logPeers, PALETTE, PALETTE48, WHITE, colKey, colOf, setCol, renameCol,
     peers, relayState, listsChanged, sayHi, renameMe, PRO, isPro, listPro, proLimit, cardsRoom, qrText: () => "listup-pc:" + S.pid + "." + S.pkey,
     set onLinked(f) { onLinked = f; }, set onUnlinked(f) { onUnlinked = f; },
+    _bk: { fileGet, filePut, fileDel, merge, mergeCol, saveChecked }, // pour backup.js
     _t: { sha256, hex, sign, pubKey, topic, encryptStr, decryptStr, encryptFile, decryptFile, onEvent },
   };
 })(typeof window !== "undefined" ? window : globalThis);
