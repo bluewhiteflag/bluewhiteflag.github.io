@@ -53,6 +53,7 @@
     vcards: "M20 13H3c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h17c.55 0 1-.45 1-1v-6c0-.55-.45-1-1-1zm0-10H3c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h17c.55 0 1-.45 1-1V4c0-.55-.45-1-1-1z",
     vlines: "M4 15h16v-2H4v2zm0 4h16v-2H4v2zm0-8h16V9H4v2zm0-6v2h16V5H4z",
     expand: "M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z",
+    home: "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z",
     folder: "M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z",
     warn: "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z",
     store: "M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z",
@@ -416,7 +417,7 @@
     // (2.7.11 : aussi les champs de la page Messagerie, avec leur texte)
     const a = document.activeElement, keepId = a && (a.id === "nq" || (a.id || "").startsWith("mq")) ? a.id : null,
       keep = keepId ? [a.selectionStart, a.selectionEnd, a.value] : null;
-    // 2.7.11 (Pascal) : Mes cartes et Messagerie sont des pages de l'écran principal (icônes en bas de la colonne), plus des fenêtres
+    // 2.7.11 (Pascal) : Mes cartes et Messagerie sont des pages de l'écran principal (2.9.8 : Messagerie en haut de la colonne, Mes cartes par sa tuile de Paramètres), plus des fenêtres
     if (ui.page === "cards" && !cardsOn()) ui.page = "lists";
     const page = ui.page || "lists";
     app.innerHTML = `<div class="shell">${sidebar(ls, st)}<main>${page === "cards" ? `<div id="wallet" class="wpage"></div>` : page === "msg" ? msgPage(ls) : ui.trash ? thrownView(ui.trash)
@@ -436,7 +437,7 @@
       <div class="brand"><img src="logo.png" alt="Logo ListUp">ListUp</div>
       <h1>Relier ce PC à votre téléphone</h1>
       <div class="qr" role="img" aria-label="QR code à scanner avec le téléphone">${qr}</div>
-      <div class="how">Sur le téléphone : Listes › <span class="ic">${ic("pc", BLUE, 20)}</span></div>
+      <div class="how">Sur le téléphone : Paramètres <span class="ic">${ic("tune", BLUE, 20)}</span> › PC <span class="ic">${ic("pc", BLUE, 20)}</span></div>
       <div class="wait">En attente du téléphone…</div>
     </div></div>`;
   }
@@ -444,10 +445,11 @@
   function sidebar(ls, st) {
     const unreadAll = ls.reduce((a, l) => a + LU.unread(l).length, 0);
     const fk = firstKind(), kinds = KINDS.filter(k => kindOn(k[0])), order = [fk, ...kinds.map(k => k[0]).filter(k => k !== fk)];
-    const L = lay(), all = arranged(ls);
-    // haut comme l'écran Listes du téléphone : logo, ListUp, Paramètres à droite (2.8.3) ; Mes cartes et Messagerie dans la barre du bas (2.7.11)
+    const L = lay(), all = arranged(ls), pg = ui.page || "lists";
+    // haut comme l'écran Listes du téléphone : maison (place vide sur la page Listes), ListUp, Messagerie et Paramètres à droite (2.9.8)
     let html = `<aside>
-      <div class="head"><img src="logo.png" alt=""><b>ListUp</b><button class="icon-btn setbtn" data-act="about" title="Paramètres" aria-label="Paramètres">${ic("tune", "#5b6276", 24)}</button></div>
+      <div class="head">${pg === "lists" ? `<span class="homeslot"></span>` : `<button class="icon-btn homeslot" data-act="page" data-v="lists" title="Accueil" aria-label="Accueil">${ic("home", BLUE, 24)}</button>`}<b>ListUp</b>
+        <button class="icon-btn msgbtn ${pg === "msg" ? "on" : ""}" data-act="page" data-v="msg" title="Messagerie de toutes les listes" aria-label="Messagerie de toutes les listes"><span>${ic("msg", pg === "msg" ? BLUE : "#5b6276", 24)}</span>${unreadAll ? `<i class="badge">${unreadAll}</i>` : ""}</button><button class="icon-btn setbtn" data-act="about" title="Paramètres" aria-label="Paramètres">${ic("tune", "#5b6276", 24)}</button></div>
       ${fk === "note" ? `<button class="btn-grad tall" data-act="newnote">+ Note</button>` : `<button class="btn-grad tall" data-act="newlist">+ ${{ todo: "To do list", action: "Action list" }[fk] || "Shopping list"}</button>`}
       ${kinds.length > 1 ? `<div style="display:flex;gap:8px"><div class="seg">
         ${kinds.map(([k, i, l]) => `<button class="${fk === k ? "on" : ""}" data-act="order" data-v="${k}" title="${l} en premier" aria-label="${l} en premier">${ic(i, fk === k ? "#fff" : BLUE, 20)}</button>`).join("")}</div></div>` : ""}`;
@@ -497,10 +499,7 @@
       <button class="more" data-act="untrash" data-id="${l.id}" aria-label="Restaurer « ${esc(displayName(l))} »" title="Restaurer">${ic("undo", BLUE, 20)}</button><button class="more" data-act="purgelist" data-id="${l.id}" aria-label="Effacer « ${esc(displayName(l))} » définitivement" title="Effacer définitivement">${ic("x", "#b42318", 20)}</button></div>`).join("");
     if (!tl.length && !th.length) html += `<div class="tempty">La poubelle est vide.</div>`;
     html += `<div class="foot"><span>PC relié au téléphone de ${esc(S().ident.name)}</span><button data-act="unlink">Délier ce PC</button></div>`;
-    // 2.7.11 : barre du bas comme sur le téléphone (sans PC) : Listes, Mes cartes, Messagerie ; page active sur pastille bleu léger
-    const pg = ui.page || "lists";
-    html += `<nav class="hbar">${[["lists", "folder", "Listes"], ["cards", "card", "Mes cartes de fidélité"], ["msg", "msg", "Messagerie de toutes les listes"]].filter(x => x[0] !== "cards" || cardsOn()).map(([k, i, t]) =>
-      `<button class="${pg === k ? "on" : ""}" data-act="page" data-v="${k}" title="${t}" aria-label="${t}"><span>${ic(i, pg === k ? BLUE : "#5b6276")}</span>${k === "msg" && unreadAll ? `<i class="badge">${unreadAll}</i>` : ""}</button>`).join("")}</nav></aside>`;
+    html += `</aside>`;
     return html;
   }
   // ---------- couleurs (2.6.8) : bord foncé + intérieur pâle, propres au téléphone et à ses PC, jamais transmises
@@ -2087,8 +2086,8 @@
       <div class="awall"><img src="wallpaper.jpg" alt="ListUp"></div>
       <div class="abody"><div class="aver">${esc(LU.VERSION)}</div>
         <div class="akinds"><div>${KINDS.map(([k, i, n]) => tile(kindOn(k), "kind", k, ic(i, kindOn(k) ? "#2A4BC8" : "#C9D6F5", 24), tr(n))).join("")}
-          ${tile(cardsOn(), "cards", "", ic("card", cardsOn() ? "#2A4BC8" : "#C9D6F5", 24), "Cartes")}${tile(on, "ex", "", ic("book", on ? "#2A4BC8" : "#C9D6F5", 24), "Exemples")}
-          ${tile(true, "lang", lg === "en" ? "fr" : "en", flag(lg), lg === "en" ? "English" : "Français", true)}${tile(true, "name", "", ic("person", "#2A4BC8", 24), esc((LU.S.ident && LU.S.ident.name) || "?"), true)}</div></div>
+          ${tile(cardsOn(), "cards", "", ic("card", cardsOn() ? "#2A4BC8" : "#C9D6F5", 24), "Cartes")}${tile(on, "ex", "", ic("book", on ? "#2A4BC8" : "#C9D6F5", 24), "Exemples")}<i></i><i></i>
+          ${tile(true, "lang", lg === "en" ? "fr" : "en", flag(lg), lg === "en" ? "English" : "Français", true)}${tile(true, "name", "", ic("person", "#2A4BC8", 24), esc((LU.S.ident && LU.S.ident.name) || "?"), true)}${cardsOn() ? tile(true, "mycards", "", ic("card", "#2A4BC8", 24), "Mes cartes") : ""}</div></div>
         ${proAboutRow()}
         <div class="ashare"><button class="ash" data-x="share">${ic("sharei", "#fff", 22)}<span>Partager</span></button><button class="amq" data-x="qr" aria-label="Agrandir le QR code"><img src="qr.png" alt=""><span class="alp">${ic("search", "#fff", 14)}</span></button></div>
         <button class="abwf" data-x="bwf" translate="no"><img src="bwf.png" alt="">Blue White Flag</button>
@@ -2099,6 +2098,8 @@
       const b = e.target.closest("[data-x]"); if (!b) return;
       if (b.dataset.x === "x") d.close();
       if (b.dataset.x === "pro") proView();
+      // 2.9.8 (Pascal) : Mes cartes s'ouvre par sa tuile (pas de tuile PC ici : elle sert à relier un PC depuis le téléphone)
+      if (b.dataset.x === "mycards") { d.close(); goPage("cards"); }
       // 2.9.3 (Pascal) : la ligne Blue White Flag ouvre la page de l'éditeur (logo en grand, nom, contact), comme sur le téléphone
       if (b.dataset.x === "bwf") {
         const w = overlay(`<button class="aclose bwfx" data-y="x" aria-label="${tr("Fermer")}">${ic("x", "#9aa3b5", 24)}</button>
@@ -2131,6 +2132,9 @@
       }
     });
   }
+
+  /** Page de l'écran principal : lists, cards ou msg. */
+  function goPage(k) { ui.page = k; ui.trash = null; ui.msgList = null; if (k === "cards") wallet = { pick: null, pay: false }; saveUi(); window.scrollTo(0, 0); render(); }
 
   // cartes reçues par la page « carte » (même site) ou collées
   function checkImport() {
@@ -2184,7 +2188,7 @@
     // 2.7.11 : ouvrir une liste ou les notes depuis la colonne ramène sur la page Listes
     if (["open", "notes", "newlist", "newnote"].includes(act) && !e.target.closest(".more")) ui.page = "lists";
     switch (act) {
-      case "page": ui.page = v; ui.trash = null; ui.msgList = null; if (v === "cards") wallet = { pick: null, pay: false }; saveUi(); window.scrollTo(0, 0); render(); break;
+      case "page": goPage(v); break;
       case "msgopen": ui.msgList = id; saveUi(); window.scrollTo(0, 0); render(); break;
       case "msgall": ui.msgList = null; saveUi(); render(); break;
       case "notes": ui.notes = true; ui.trash = null; saveUi(); render(); break;

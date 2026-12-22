@@ -563,12 +563,6 @@ input.code4 { font-size: 22px; letter-spacing: 8px; text-align: center; width: 1
 .mpick button:hover { border-color: #2A4BC8; }
 
 /* 2.7.11 : barre du bas de la colonne (Listes, Mes cartes, Messagerie) et pages Mes cartes / Messagerie à droite */
-aside .hbar { position: sticky; bottom: -16px; margin: auto -12px -16px; flex: none; display: grid; grid-template-columns: repeat(3, 1fr); height: 52px; background: #F4F6FB; border-top: 1px solid #E1E5EE; z-index: 3; }
-aside .hbar button { border: 0; background: none; display: grid; place-items: center; position: relative; cursor: pointer; padding: 0; }
-aside .hbar button span { width: 46px; height: 32px; border-radius: 16px; display: grid; place-items: center; }
-aside .hbar button.on span { background: #E4E9FA; }
-aside .hbar button:focus-visible span { outline: 2px solid var(--blue, #2A4BC8); }
-aside .hbar .badge { position: absolute; top: 4px; left: calc(50% + 8px); font-style: normal; }
 .wpage { padding: 18px 22px; background: #eef1f8; min-height: 100vh; }
 .wpage .dlg.wallet { width: auto; max-width: 900px; max-height: none; overflow: visible; box-shadow: none; padding: 0; background: transparent; }
 .mpage { padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; max-width: 900px; }
@@ -648,3 +642,10 @@ aside .hbar .badge { position: absolute; top: 4px; left: calc(50% + 8px); font-s
 /* 2.9.5 : bouton « Scanner » à côté de « + Ajouter » ; produit ajouté entouré quelques secondes */
 .bar .scanb { height: 52px; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
 .row.focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+/* 2.9.8 (Pascal) : maison à la place du logo (place vide sur Listes), Messagerie à côté de Paramètres, 3 lignes de tuiles */
+.head { min-height: 54px; }
+.head .homeslot { width: 44px; height: 44px; flex: none; background: transparent; cursor: pointer; } .head button.homeslot:hover, .head .msgbtn:hover { background: #eef2fd; } .head span.homeslot { cursor: default; }
+.head .msgbtn { margin-left: auto; background: transparent; cursor: pointer; } .head .setbtn { margin-left: 0; }
+.head .msgbtn span { width: 46px; height: 32px; border-radius: 16px; display: grid; place-items: center; } .head .msgbtn.on span { background: #e4e9fa; }
+.head .msgbtn .badge { position: absolute; top: 0; right: 0; font-style: normal; }
+.awall { aspect-ratio: 420 / 245; } .awall img { width: 72%; margin: -36% auto 0; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
