@@ -53,6 +53,9 @@
     vcards: "M20 13H3c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h17c.55 0 1-.45 1-1v-6c0-.55-.45-1-1-1zm0-10H3c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h17c.55 0 1-.45 1-1V4c0-.55-.45-1-1-1z",
     vlines: "M4 15h16v-2H4v2zm0 4h16v-2H4v2zm0-8h16V9H4v2zm0-6v2h16V5H4z",
     expand: "M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z",
+    widgets: "M13 13v8h8v-8h-8zM3 21h8v-8H3v8zM3 3v8h8V3H3zm13.66-1.31L11 7.34 16.66 13l5.66-5.66-5.66-5.65z",
+    boxon: "M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
+    boxoff: "M19 5v14H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z",
     home: "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z",
     folder: "M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z",
     warn: "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z",
@@ -2075,23 +2078,40 @@
 
   // ------------------------------------------------------------ Paramètres, ex À propos (comme ui/About.kt)
   function aboutView() {
-    // 2.8.0 (comme ui/About.kt) : version sous « ListUp », case des exemples, drapeaux de langue, Partager + mini QR (le PC n'a pas de Sauvegarde)
+    // 2.8.0 (comme ui/About.kt) : version sous « ListUp », Partager + mini QR (le PC n'a pas de Sauvegarde)
     const flag = l => l === "fr" ? `<svg viewBox="0 0 3 2" width="36" height="24"><rect width="1" height="2" fill="#0055A4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#EF4135"/></svg>`
       : `<svg viewBox="0 0 19 10" width="36" height="24">${[...Array(13)].map((_, i) => `<rect y="${i * 10 / 13}" width="19" height="${10 / 13 + 0.02}" fill="${i % 2 ? "#fff" : "#B22234"}"/>`).join("")}<rect width="7.6" height="${70 / 13}" fill="#3C3B6E"/>${[...Array(20)].map((_, k) => `<circle cx="${7.6 * ((k % 5) + .5) / 5}" cy="${(70 / 13) * (Math.floor(k / 5) + .5) / 4}" r=".28" fill="#fff"/>`).join("")}</svg>`;
-    // 2.8.4 (Pascal, maquette v2) : tuiles 4 par ligne sans coche (non choisie = transparente) ; la langue bascule en une tuile
-    const tile = (o, x, v, icon, name, keep) => `<button class="${o ? "on" : ""}" data-x="${x}" data-v="${v}" aria-pressed="${o}">${icon}<span${keep ? ' translate="no"' : ""}>${name}</span></button>`;
-    const draw = () => {
-      const on = lay().showEx !== false, lg = lang();
-      return `<button class="aclose" data-x="x" aria-label="Fermer">${ic("x", "#9aa3b5", 24)}</button>
-      <div class="awall"><img src="wallpaper.jpg" alt="ListUp"></div>
-      <div class="abody"><div class="aver">${esc(LU.VERSION)}</div>
-        <div class="akinds"><div>${KINDS.map(([k, i, n]) => tile(kindOn(k), "kind", k, ic(i, kindOn(k) ? "#2A4BC8" : "#C9D6F5", 24), tr(n))).join("")}
-          ${tile(cardsOn(), "cards", "", ic("card", cardsOn() ? "#2A4BC8" : "#C9D6F5", 24), "Cartes")}${tile(on, "ex", "", ic("book", on ? "#2A4BC8" : "#C9D6F5", 24), "Exemples")}<i></i><i></i>
-          ${tile(true, "lang", lg === "en" ? "fr" : "en", flag(lg), lg === "en" ? "English" : "Français", true)}${tile(true, "name", "", ic("person", "#2A4BC8", 24), esc((LU.S.ident && LU.S.ident.name) || "?"), true)}${cardsOn() ? tile(true, "mycards", "", ic("card", "#2A4BC8", 24), "Mes cartes") : ""}</div></div>
+    // 2.9.9 (Pascal) : une ligne de tuiles ; types de listes, cartes, exemples et langue sont dans la fenêtre Options
+    const tile = (x, icon, name, keep) => `<button class="on" data-x="${x}">${ic(icon, "#2A4BC8", 24)}<span${keep ? ' translate="no"' : ""}>${name}</span></button>`;
+    const draw = () => `<button class="aclose" data-x="x" aria-label="Fermer">${ic("x", "#9aa3b5", 24)}</button>
+      <div class="ahero" translate="no"><img src="logo-fond.jpg" alt=""><b>ListUp</b><span>${esc(LU.VERSION)}</span></div>
+      <div class="abody">
+        <div class="akinds"><div>${tile("options", "widgets", "Options")}${tile("name", "person", esc((LU.S.ident && LU.S.ident.name) || "?"), true)}${cardsOn() ? tile("mycards", "card", "Mes cartes") : ""}</div></div>
         ${proAboutRow()}
-        <div class="ashare"><button class="ash" data-x="share">${ic("sharei", "#fff", 22)}<span>Partager</span></button><button class="amq" data-x="qr" aria-label="Agrandir le QR code"><img src="qr.png" alt=""><span class="alp">${ic("search", "#fff", 14)}</span></button></div>
+        <div class="ashare"><button class="ash" data-x="share">${ic("sharei", "#fff", 22)}<span>Partager l’application</span></button><button class="amq" data-x="qr" aria-label="Agrandir le QR code"><img src="qr.png" alt=""><span class="alp">${ic("search", "#fff", 14)}</span></button></div>
         <button class="abwf" data-x="bwf" translate="no"><img src="bwf.png" alt="">Blue White Flag</button>
       </div>`;
+    // fenêtre Options (comme OptionsDialog de About.kt) : au moins un type reste coché ; rien n'est supprimé
+    const options = () => {
+      const row = (on, x, v, icon, name) => `<button class="oprow" role="checkbox" aria-checked="${on}" data-o="${x}" data-v="${v}">${ic(icon, on ? BLUE : "#5D6680", 24)}<span>${name}</span>${ic(on ? "boxon" : "boxoff", on ? BLUE : "#5D6680", 26)}</button>`;
+      const lng = (l, name) => `<button class="${lang() === l ? "on" : ""}" aria-pressed="${lang() === l}" data-o="lang" data-v="${l}" translate="no">${flag(l)}${name}</button>`;
+      const view = () => `<div class="ophead"><h2>Options</h2><button data-o="x" aria-label="Fermer" title="Fermer">${ic("x", "#1B1F2A", 24)}</button></div>
+        ${KINDS.map(([k, i, n]) => row(kindOn(k), "kind", k, i, tr(n))).join("")}
+        ${row(cardsOn(), "cards", "", "card", "Cartes de fidélité")}${row(lay().showEx !== false, "ex", "", "book", "Exemples")}
+        <div class="oplang">${lng("fr", "Français")}${lng("en", "English")}</div>`;
+      const w = overlay(view(), "options");
+      w.addEventListener("click", e => {
+        const b = e.target.closest("[data-o]"); if (!b) return;
+        const o = b.dataset.o, v = b.dataset.v;
+        if (o === "x") { w.close(); return; }
+        const flip = (k, on) => editLay(l => { l.off = (l.off || []).filter(x => x !== k).concat(on ? [k] : []); });
+        if (o === "kind") { const on = kindOn(v); if (on && KINDS.filter(x => kindOn(x[0])).length === 1) return; flip(v, on); }
+        if (o === "cards") flip("cards", cardsOn());
+        if (o === "ex") editLay(l => { l.showEx = l.showEx === false; });
+        if (o === "lang") { const was = lang(); if (was === v) return; ui.lang = v; saveUi(); if (was === "en") { location.reload(); return; } applyLang(); }
+        w.innerHTML = view(); d.innerHTML = draw(); render();
+        const f = w.querySelector(`[data-o="${o}"][data-v="${v}"]`); if (f) f.focus(); // clavier : on reste sur la même ligne
+      });
     };
     const d = overlay(draw(), "about");
     d.addEventListener("click", e => {
@@ -2109,11 +2129,7 @@
         return;
       }
       if (b.dataset.x === "share") shareTextOut(tr("📲 ListUp, l’appli de listes partagées (Android) :") + "\nhttps://bluewhiteflag.github.io/");
-      // 2.8.3 : types de listes (au moins un reste coché) et cartes de fidélité ; rien n'est supprimé
-      if (b.dataset.x === "kind") { const k = b.dataset.v, on = kindOn(k); if (on && KINDS.filter(x => kindOn(x[0])).length === 1) return; editLay(l => { l.off = (l.off || []).filter(x => x !== k).concat(on ? [k] : []); }); d.innerHTML = draw(); render(); }
-      if (b.dataset.x === "cards") { const on = cardsOn(); editLay(l => { l.off = (l.off || []).filter(x => x !== "cards").concat(on ? ["cards"] : []); }); d.innerHTML = draw(); render(); }
-      if (b.dataset.x === "ex") { editLay(l => { l.showEx = l.showEx === false; }); d.innerHTML = draw(); render(); }
-      if (b.dataset.x === "lang") { const was = lang(); ui.lang = b.dataset.v; saveUi(); if (was === "en" && lang() !== "en") { location.reload(); return; } applyLang(); d.innerHTML = draw(); render(); }
+      if (b.dataset.x === "options") options();
       // 2.8.8 (Pascal) : tuile du prénom ; le changement part au téléphone, qui le diffuse dans les listes
       if (b.dataset.x === "name") {
         const n = dialog(`<div class="dh"><h2>Votre nom</h2><button class="icon-del" data-x="ok" aria-label="Valider" title="Valider">${ic("check", BLUE, 26)}</button></div>
