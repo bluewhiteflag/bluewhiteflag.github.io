@@ -56,7 +56,6 @@
     widgets: "M13 13v8h8v-8h-8zM3 21h8v-8H3v8zM3 3v8h8V3H3zm13.66-1.31L11 7.34 16.66 13l5.66-5.66-5.66-5.65z",
     boxon: "M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
     boxoff: "M19 5v14H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z",
-    home: "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z",
     folder: "M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z",
     warn: "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z",
     store: "M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z",
@@ -453,9 +452,9 @@
     const unreadAll = ls.reduce((a, l) => a + LU.unread(l).length, 0);
     const fk = firstKind(), kinds = KINDS.filter(k => kindOn(k[0])), order = [fk, ...kinds.map(k => k[0]).filter(k => k !== fk)];
     const L = lay(), all = arranged(ls), pg = ui.page || "lists";
-    // haut comme l'écran Listes du téléphone : maison (place vide sur la page Listes), ListUp, Messagerie et Paramètres à droite (2.9.8)
+    // haut comme l'écran Listes du téléphone : logo (2.9.12 ; il ramène à la page Listes), ListUp, Messagerie et Paramètres à droite (2.9.8)
     let html = `<aside>
-      <div class="head">${pg === "lists" ? `<span class="homeslot"></span>` : `<button class="icon-btn homeslot" data-act="page" data-v="lists" title="Accueil" aria-label="Accueil">${ic("home", BLUE, 24)}</button>`}<b>ListUp</b>
+      <div class="head">${pg === "lists" ? `<img src="logo.png" alt="">` : `<button class="logo-btn" data-act="page" data-v="lists" title="Accueil" aria-label="Accueil"><img src="logo.png" alt=""></button>`}<b>ListUp</b>
         <button class="icon-btn msgbtn ${pg === "msg" ? "on" : ""}" data-act="page" data-v="msg" title="Messagerie de toutes les listes" aria-label="Messagerie de toutes les listes"><span>${ic("msg", pg === "msg" ? BLUE : "#5b6276", 24)}</span>${unreadAll ? `<i class="badge">${unreadAll}</i>` : ""}</button><button class="icon-btn setbtn" data-act="about" title="Paramètres" aria-label="Paramètres">${ic("tune", "#5b6276", 24)}</button></div>
       ${fk === "note" ? `<button class="btn-grad tall" data-act="newnote">+ Note</button>` : `<button class="btn-grad tall" data-act="newlist">+ ${{ todo: "To do list", action: "Action list" }[fk] || "Shopping list"}</button>`}
       ${kinds.length > 1 ? `<div style="display:flex;gap:8px"><div class="seg">
