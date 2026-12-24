@@ -17,11 +17,11 @@
  */
 (function (G) {
   "use strict";
-  const VERSION = "2.9.12";
-  const RELAYS = ["wss://nos.lol", "wss://relay.primal.net", "wss://relay.damus.io"];
+  const VERSION = "2.9.13";
+  const RELAYS = ["wss://relay.primal.net", "wss://relay.damus.io", "wss://offchain.pub", "wss://relay.snort.social", "wss://relay.nostr.net"];
   const KIND = 25050;
   const PIECE = 16000, CHUNK_OPS = 50;
-  const BLOSSOM = ["https://blossom.band", "https://blossom.primal.net", "https://blossom.nostr.build"];
+  const BLOSSOM = ["https://blossom.ditto.pub", "https://nostr.download", "https://blossom.data.haus", "https://blossom.sector01.com", "https://files.sovbit.host"];
   const STORE = "listup-pc-v1";
 
   // ------------------------------------------------------------ outils
@@ -713,7 +713,7 @@
     try {
       for (const L of Object.values(S.lists)) {
         for (const t of state(L).tickets) {
-          if (t.blob || !S.myFiles.includes(t.id) || (bfail[t.id] || 0) > Date.now()) continue;
+          if ((t.blob && (t.srv || []).some(s => BLOSSOM.includes(s))) || !S.myFiles.includes(t.id) || (bfail[t.id] || 0) > Date.now()) continue;
           const f = await fileGet(t.id); if (!f) continue;
           const [hash, ok] = await upload(L.key, new Uint8Array(await f.arrayBuffer()));
           if (ok.length) op(L.id, "blob", t.id, { x: hash, srv: ok });

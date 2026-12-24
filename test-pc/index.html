@@ -20,9 +20,9 @@ button{background:#4169e1;color:#fff;border:0;border-radius:10px;padding:12px 18
 <button onclick="run()">Refaire le test</button><button onclick="copy()">Copier le résultat</button>
 </main>
 <script>
-const RELAYS=["wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net","wss://relay.nostr.band","wss://nostr.mom","wss://relay.snort.social"];
-const MAIN=3; // les 3 premiers sont ceux de l'appli
-const FILES=["https://blossom.band","https://blossom.primal.net","https://blossom.nostr.build"];
+const RELAYS=["wss://relay.primal.net","wss://relay.damus.io","wss://offchain.pub","wss://relay.snort.social","wss://relay.nostr.net","wss://nos.lol"];
+const MAIN=5; // les 5 premiers sont ceux de l'appli
+const FILES=["https://blossom.ditto.pub","https://nostr.download","https://blossom.data.haus","https://blossom.sector01.com","https://files.sovbit.host"];
 let res={};
 function row(box,name){const d=document.createElement('div');d.className='row';d.innerHTML=`<span>${name.replace(/^\w+:\/\//,'')}</span><span class="wait">…</span>`;box.appendChild(d);return d.lastChild}
 function set(el,ok,ms,why){el.className=ok?'ok':'ko';el.innerHTML=ok?`OK <small>${ms} ms</small>`:`Bloqué <small>${why||''}</small>`}
