@@ -88,6 +88,7 @@
   };
   const ic = (k, fill = "#5b6276", s = 24) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="${fill}"${k === "act" ? ' fill-rule="evenodd"' : ""} d="${P[k]}"/></svg>`;
   const BLUE = "#2a4bc8";
+  const OKGREEN = "#2f9e44"; // coches de validation (2.9.14), comme OkGreen du téléphone
 
   // ------------------------------------------------------------ catégories (comme Categories.kt)
   const OTHER = "Autre";
@@ -785,7 +786,7 @@
     if (ok) {
       const label = ok.textContent.trim() || "Valider";
       ok.className = "okchk" + (ok.classList.contains("btn-red") ? " red" : "");
-      ok.innerHTML = ic("check", ok.classList.contains("red") ? "#b42318" : BLUE, 32); ok.setAttribute("aria-label", label); ok.title = label;
+      ok.innerHTML = ic("check", ok.classList.contains("red") ? "#b42318" : OKGREEN, 32); ok.setAttribute("aria-label", label); ok.title = label;
       head.appendChild(ok);
       if (no) no.remove();
       if (!acts.querySelector("button,input,select,a")) acts.remove();
@@ -803,11 +804,11 @@
     b.setAttribute("aria-label", show ? "Cacher le code" : "Afficher le code"); b.title = b.getAttribute("aria-label"); i.focus();
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape") { close(); closeMenu(); } });
-  // page plein écran pour écrire une Description (2.6.3) ; la croix (ou Échap) ferme et garde le texte
+  // page plein écran pour écrire une Description (2.6.3) ; la coche verte (ou Échap) ferme et garde le texte
   /** Description en grand (2.8.5, Pascal) : même éditeur que les notes (barre de mise en forme, ↶ ↷, Tab = sous-puce). */
   function descEditor(title, value, onClose) {
     const w = document.createElement("div"); w.className = "descfull";
-    w.innerHTML = `<div class="descpanel notedlg" role="dialog" aria-modal="true"><div class="dh"><h2></h2><button class="icon-del undo" data-x="undo" aria-label="Retour arrière" title="Retour arrière (Ctrl+Z)" disabled>${ic("undo", BLUE, 24)}</button><button class="icon-del undo" data-x="redo" aria-label="Retour avant" title="Retour avant (Ctrl+Y)" disabled>${ic("redo", BLUE, 24)}</button><button class="icon-del" data-x="close" aria-label="Fermer" title="Fermer">${ic("x", "#4a5370", 24)}</button></div><div class="ntext" spellcheck="true" data-ph="Écrire la description…"></div></div>`;
+    w.innerHTML = `<div class="descpanel notedlg" role="dialog" aria-modal="true"><div class="dh"><h2></h2><button class="icon-del undo" data-x="undo" aria-label="Retour arrière" title="Retour arrière (Ctrl+Z)" disabled>${ic("undo", BLUE, 24)}</button><button class="icon-del undo" data-x="redo" aria-label="Retour avant" title="Retour avant (Ctrl+Y)" disabled>${ic("redo", BLUE, 24)}</button><button class="icon-del okg" data-x="close" aria-label="Fermer" title="Fermer">${ic("check", OKGREEN, 32)}</button></div><div class="ntext" spellcheck="true" data-ph="Écrire la description…"></div></div>`;
     w.querySelector("h2").textContent = title;
     const ed = noteEditor(w.querySelector(".ntext"), value);
     w.querySelector(".dh").insertAdjacentElement("afterend", ed.bar);
@@ -1058,7 +1059,7 @@
     // recherche en cours sur la page Notes : barre ▲ ▼ pour aller d'une occurrence à l'autre dans le texte (2.6.7)
     const nq = (ui.nq || "").trim(), nhits = st && nq ? hitsIn(st.text, nq) : [];
     let hi = 0;
-    const d = dialog(`<div class="dh"><h2>${st ? "Note" : "Nouvelle note"}</h2><button class="icon-del undo" data-x="undo" aria-label="Retour arrière" title="Retour arrière (Ctrl+Z)" disabled>${ic("undo", BLUE, 24)}</button><button class="icon-del undo" data-x="redo" aria-label="Retour avant" title="Retour avant (Ctrl+Y)" disabled>${ic("redo", BLUE, 24)}</button>${shared ? `<button class="icon-del" data-x="chat" aria-label="Messages" title="Messages">${ic("msg", BLUE, 24)}${nu ? `<span class="badge">${nu}</span>` : ""}</button>` : ""}<button class="icon-del" data-x="cancel" aria-label="Fermer la note" title="Fermer">${ic("x", "#4a5370", 24)}</button></div>
+    const d = dialog(`<div class="dh"><h2>${st ? "Note" : "Nouvelle note"}</h2><button class="icon-del undo" data-x="undo" aria-label="Retour arrière" title="Retour arrière (Ctrl+Z)" disabled>${ic("undo", BLUE, 24)}</button><button class="icon-del undo" data-x="redo" aria-label="Retour avant" title="Retour avant (Ctrl+Y)" disabled>${ic("redo", BLUE, 24)}</button>${shared ? `<button class="icon-del" data-x="chat" aria-label="Messages" title="Messages">${ic("msg", BLUE, 24)}${nu ? `<span class="badge">${nu}</span>` : ""}</button>` : ""}<button class="icon-del okg" data-x="cancel" aria-label="Fermer la note" title="Fermer">${ic("check", OKGREEN, 32)}</button></div>
       ${nhits.length ? `<div class="occbar"><span id="nocc"></span><button data-x="oprev" aria-label="Occurrence précédente">${ic("up", BLUE, 22)}</button><button data-x="onext" aria-label="Occurrence suivante">${ic("down", BLUE, 22)}</button><button data-x="oclear" aria-label="Effacer la recherche">${ic("x", "#4a5370", 20)}</button></div>` : ""}
       <textarea id="nm" class="ntitle" rows="1" placeholder="Titre" maxlength="120" autocomplete="off">${esc(st ? displayName(st) : "")}</textarea>
       <div class="born">${esc(st ? noteBorn(st) : noteBorn({ createdAt: Date.now(), createdBy: S().ident.name }))}</div>
@@ -1202,7 +1203,7 @@
     let col = isNew ? null : LU.colOf(LU.colKey.item(st.id, x.id));
     // 2.8.0 : enregistrement continu (plus de bouton Valider) ; la croix ferme, la corbeille jette (restaurable depuis la Poubelle)
     // 2.8.7 (Pascal) : fiche homogène avec le téléphone : même ordre, cadres gris avec le nom sur le cadre, fond bleu très pâle
-    const d = dialog(`<div class="dh"><h2>${isNew ? "Ajouter" : "Modifier"}</h2><button class="icon-del" data-x="del" aria-label="Supprimer" title="Supprimer">${ic("del", "#b42318", 24)}</button><button class="icon-del" data-x="cancel" aria-label="Fermer la fiche" title="Fermer">${ic("x", "#4a5370", 24)}</button></div>
+    const d = dialog(`<div class="dh"><h2>${isNew ? "Ajouter" : "Modifier"}</h2><button class="icon-del" data-x="del" aria-label="Supprimer" title="Supprimer">${ic("del", "#b42318", 24)}</button><button class="icon-del okg" data-x="cancel" aria-label="Fermer la fiche" title="Fermer">${ic("check", OKGREEN, 32)}</button></div>
       <label class="fld"><span class="flab">${st.isAction ? "Action" : todo ? "À faire" : "Produit"}</span><input type="text" id="nm" value="${esc(x.name)}" maxlength="120" autocomplete="off"></label>
       ${descField("brand", "Description", withoutOldPrices(x.brand))}
       ${todo ? "" : `<div class="frow"><label class="fld fcat"><span class="flab">Catégorie</span><select id="cat"><option value="">${isNew ? "Automatique" : ""}</option>${cats().map(c => `<option ${c === curCat ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="+new">+ Nouvelle catégorie…</option></select></label><div class="fld" id="lastp"></div></div>`}
@@ -2077,7 +2078,7 @@
       if (b.dataset.x === "backup") backupView(() => { d.innerHTML = draw(); });
       // 2.8.8 (Pascal) : tuile du prénom ; le changement part au téléphone, qui le diffuse dans les listes
       if (b.dataset.x === "name") {
-        const n = dialog(`<div class="dh"><h2>Votre nom</h2><button class="icon-del" data-x="ok" aria-label="Valider" title="Valider">${ic("check", BLUE, 26)}</button></div>
+        const n = dialog(`<div class="dh"><h2>Votre nom</h2><button class="icon-del okg" data-x="ok" aria-label="Valider" title="Valider">${ic("check", OKGREEN, 32)}</button></div>
           <label class="fld"><span class="flab">Votre prénom</span><input type="text" id="nm" value="${esc((LU.S.ident && LU.S.ident.name) || "")}" maxlength="40"></label>
           <div class="muted small">C’est le nom que voient les autres participants de vos listes partagées. Il change aussi chez eux.</div>`);
         modal.querySelector(".veil").style.zIndex = 30; // au-dessus de la page Paramètres

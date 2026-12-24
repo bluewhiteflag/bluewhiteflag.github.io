@@ -505,7 +505,7 @@ input.code4 { font-size: 22px; letter-spacing: 8px; text-align: center; width: 1
 
 /* 2.7.5 (choix B) : coche verte « Valider » en haut à droite, croix « Annuler » en haut à gauche */
 .okchk { width: 46px; height: 46px; border-radius: 12px; border: 0; background: transparent; margin-left: 14px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; }
-.okchk:hover { background: #e4e9fa; }
+.okchk:hover, .icon-del.okg:hover { background: #e6f4ea; }
 .okchk.red { background: transparent; }
 .okchk:disabled { background: transparent; cursor: default; opacity: .35; }
 .dh .icon-del:first-child { margin-left: -6px; }
