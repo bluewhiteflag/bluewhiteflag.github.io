@@ -1608,7 +1608,12 @@
   }
   const ZNAMES = ["AZTEC", "CODABAR", "CODE_39", "CODE_93", "CODE_128", "DATA_MATRIX", "EAN_8", "EAN_13", "ITF", "MAXICODE", "PDF_417", "QR_CODE", "RSS_14", "RSS_EXPANDED", "UPC_A", "UPC_E", "UPC_EAN_EXTENSION"];
   const fmtName = r => { const f = r.getBarcodeFormat(); return typeof f === "number" ? (ZNAMES[f] || "CODE_128") : String(f); };
-  /** Ouvre la webcam et rend le premier code lu : cb(code, format). */
+  /** 2.9.15 : un code n'est gardé qu'après 2 lectures identiques de suite en moins de 1,5 s (évite un mauvais numéro), comme data/ScanTwice.kt. */
+  function twice(windowMs = 1500) {
+    let last = null;
+    return (key, now) => { const same = !!last && last[0] === key && now - last[1] <= windowMs; last = same ? null : [key, now]; return same; };
+  }
+  /** Ouvre la webcam et rend le premier code lu deux fois de suite : cb(code, format). */
   /** roll (2.7.12, produits) : icône pellicule en bas à gauche de l'image : le code est lu sur une image choisie sur le PC. */
   async function scanCode(title, cb, roll = false, onCancel = null) {
     const d = overlay(`<div class="dh"><h2>${esc(title)}</h2><button class="icon-del" data-x="x" aria-label="Fermer">${ic("x", "#4a5370", 24)}</button></div>
@@ -1626,10 +1631,12 @@
     });
     try {
       const Z = await loadZxing();
-      reader = new Z.BrowserMultiFormatReader();
+      reader = new Z.BrowserMultiFormatReader(null, 150); // 150 ms entre deux lectures (500 par défaut)
+      const ok = twice();
       await reader.decodeFromConstraints({ video: { facingMode: "environment" } }, d.querySelector("#v"), (r) => {
-        if (!r || done) return; done = true;
-        const code = r.getText(), f = fmtName(r); d.close(); cb(code, f);
+        if (!r || done) return;
+        const code = r.getText(), f = fmtName(r); if (!ok(f + " " + code, Date.now())) return;
+        done = true; d.close(); cb(code, f);
       });
     } catch (e) {
       const cs = d.querySelector("#cs"); if (cs) cs.textContent = "Webcam indisponible (refusée, absente ou bloquée par le PC).";
