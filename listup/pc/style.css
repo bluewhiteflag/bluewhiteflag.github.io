@@ -21,6 +21,7 @@ svg { display: block; }
 /* ---------- application ---------- */
 .shell { display: flex; min-height: 100vh; }
 aside { width: 300px; flex: none; background: #fff; border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 16px 12px; gap: 8px; height: 100vh; position: sticky; top: 0; overflow-y: auto; }
+aside > * { flex-shrink: 0; } /* fenêtre peu haute : le volet défile, rien ne s'aplatit */
 .head { display: flex; align-items: center; gap: 10px; padding: 0 4px 8px; }
 .head img { width: 44px; height: 44px; border-radius: 11px; }
 .head b { font-size: 20px; font-weight: 600; display: block; }
