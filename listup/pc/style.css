@@ -299,9 +299,8 @@ button.abwf:hover { background: rgba(255,255,255,.06); }
 .lastp { width: 100%; display: flex; align-items: center; gap: 10px; background: #fff; border: 1.5px solid #2a4bc8; border-radius: 12px; padding: 6px 12px; cursor: pointer; text-align: left; font-family: inherit; }
 .lastp > span { flex: 1; display: flex; flex-direction: column; } .lastp small { font-size: 11px; color: #5d6680; } .lastp b { font-size: 16px; } .lastp i { font-style: normal; color: #5d6680; font-size: 13px; }
 .dlg.prices { width: 600px; }
-.pcrange { display: flex; justify-content: space-between; font-size: 13px; color: #5d6680; }
 .pchart { width: 100%; background: #fff; border-radius: 14px; border: 1px solid #e1e5ee; }
-.pchart line { stroke: #dde2ec; stroke-width: 2; stroke-dasharray: 8 8; } .pchart path { fill: none; stroke: #2a4bc8; stroke-width: 3; }
+.pchart line { stroke: #d3d9e6; stroke-width: 1; } .pchart text { font-size: 13px; fill: #5d6680; } .pchart .ptag text { font-size: 14px; font-weight: 600; fill: #fff; } .pchart .ptag { pointer-events: none; } .pchart path { fill: none; stroke: #2a4bc8; stroke-width: 3; }
 .pchart circle { fill: #fff; stroke: #2a4bc8; stroke-width: 3; cursor: pointer; } .pchart circle.on { fill: #2a4bc8; }
 .pcsel { display: flex; flex-direction: row; align-items: center; gap: 4px; background: #f4f7ff; border-radius: 12px; padding: 10px 14px; } .pcsel b { font-size: 20px; color: #2a4bc8; } .pcsel small { color: #5d6680; }
 .pclist { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; }

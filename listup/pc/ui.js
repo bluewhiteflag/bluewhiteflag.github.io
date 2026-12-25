@@ -372,18 +372,34 @@
     d.addEventListener("click", e => { const b = e.target.closest("[data-x]"); if (!b) return; if (b.dataset.x === "ok") go(); else d.close(); });
     i.addEventListener("keydown", e => { if (e.key === "Enter") go(); if (e.key === "Escape") d.close(); });
   }
+  /** Graduations rondes (en centimes) de la courbe, comme data/PriceScale.kt. */
+  function priceTicks(lo, hi) {
+    const a = lo === hi ? Math.max(0, lo - 10) : lo, b = lo === hi ? hi + 10 : hi;
+    for (let ten = 1; ; ten *= 10) for (const m of [1, 2, 5]) {
+      const step = m * ten, first = Math.floor(a / step), last = Math.ceil(b / step);
+      if (last - first <= 5) return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
+    }
+  }
   function priceChart(name, onChange, ctx) {
     let pts = priceHistory(name), sel = pts.length - 1;
     const d = overlay(`<div class="dh"><h2>Derniers prix<small style="display:block;font-size:13px;color:#5d6680;font-weight:400">${esc(name)}</small></h2><button class="icon-del" data-x="x" aria-label="Fermer" title="Fermer">${ic("x", "#4a5370", 24)}</button></div><div id="pc-body"></div>`, "prices");
     const draw = () => {
       const add = ctx ? `<button class="btn-line addp" data-x="padd">${ic("plus", BLUE, 22)}Ajouter un prix</button>` : "";
       if (!pts.length) { d.querySelector("#pc-body").innerHTML = add + `<div class="muted">Aucun prix relevé.</div>`; return; }
-      const lo = Math.min(...pts.map(p => p.cents)), hi = Math.max(...pts.map(p => p.cents)), W = 520, H = 200, span = Math.max(1, hi - lo);
-      const xy = i => [pts.length === 1 ? W / 2 : 10 + (W - 20) * i / (pts.length - 1), hi === lo ? H / 2 : 10 + (H - 20) * (1 - (pts[i].cents - lo) / span)];
+      // 2.9.17 (Pascal) : barres horizontales à des prix ronds, étiquettes sur le plus haut (rouge) et le plus bas (vert)
+      const lo = Math.min(...pts.map(p => p.cents)), hi = Math.max(...pts.map(p => p.cents)), W = 520, H = 250, ticks = priceTicks(lo, hi);
+      const L = 14 + 7.5 * Math.max(...ticks.map(c => money(c).length)), t0 = ticks[0], t1 = ticks[ticks.length - 1];
+      const py = c => H - 38 - (c - t0) / (t1 - t0) * (H - 76);
+      const xy = i => [pts.length === 1 ? (L + W) / 2 : L + 12 + (W - L - 34) * i / (pts.length - 1), py(pts[i].cents)];
+      const grid = ticks.map(c => `<line x1="${L}" y1="${py(c)}" x2="${W - 10}" y2="${py(c)}"/><text x="${L - 8}" y="${py(c) + 4.5}" text-anchor="end">${money(c)}</text>`).join("");
+      const tag = (c, col, above) => {
+        const [px, y] = xy(pts.map(p => p.cents).lastIndexOf(c)), w = 16 + 8.2 * money(c).length, x = Math.max(L, Math.min(W - 6 - w, px - w / 2)), ty = above ? y - 32 : y + 11;
+        return `<g class="ptag"><rect x="${x}" y="${ty}" width="${w}" height="21" rx="6" fill="${col}"/><text x="${x + w / 2}" y="${ty + 15.5}" text-anchor="middle">${money(c)}</text></g>`;
+      };
+      const tags = hi === lo ? tag(hi, BLUE, true) : tag(hi, "#b42318", true) + tag(lo, "#1e8035", false);
       const path = pts.map((p, i) => (i ? "L" : "M") + xy(i).join(",")).join(" ");
       const p = pts[sel];
-      d.querySelector("#pc-body").innerHTML = add + `<div class="pcrange"><span>Min ${money(lo)}</span><span>Max ${money(hi)}</span></div>
-        <svg viewBox="0 0 ${W} ${H}" class="pchart"><line x1="0" y1="10" x2="${W}" y2="10"/><line x1="0" y1="${H - 10}" x2="${W}" y2="${H - 10}"/><path d="${path}"/>${pts.map((_, i) => `<circle data-pt="${i}" cx="${xy(i)[0]}" cy="${xy(i)[1]}" r="${i === sel ? 8 : 6}" class="${i === sel ? "on" : ""}"/>`).join("")}</svg>
+      d.querySelector("#pc-body").innerHTML = add + `<svg viewBox="0 0 ${W} ${H}" class="pchart">${grid}<path d="${path}"/>${pts.map((_, i) => `<circle data-pt="${i}" cx="${xy(i)[0]}" cy="${xy(i)[1]}" r="${i === sel ? 8 : 6}" class="${i === sel ? "on" : ""}"/>`).join("")}${tags}</svg>
         <div class="pcsel"><div style="flex:1;display:flex;flex-direction:column"><b>${money(p.cents)}</b><span>${esc([dayTxt(p.day), p.store].filter(Boolean).join(" · "))}</span><small>${esc(p.list)}</small></div><button class="icon-del" data-x="pedit" aria-label="Modifier" title="Modifier">${ic("edit", BLUE, 22)}</button><button class="icon-del" data-x="pdel" aria-label="Supprimer ce prix" title="Supprimer ce prix">${ic("del", "#b42318", 22)}</button></div>
         <div class="pclist">${pts.map((q, i) => [q, i]).reverse().map(([q, i]) => `<button data-pt="${i}" class="${i === sel ? "on" : ""}"><span>${dayTxt(q.day)}</span><span>${esc(q.store)}</span><b>${money(q.cents)}</b></button>`).join("")}</div>
         <div class="muted">Les prix se relèvent avec « Reconnaître les produits » sur la photo d’un ticket, ou s’ajoutent à la main. Touchez un point pour le corriger ou le supprimer.</div>`;
