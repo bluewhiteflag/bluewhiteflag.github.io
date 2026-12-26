@@ -17,7 +17,7 @@
  */
 (function (G) {
   "use strict";
-  const VERSION = "2.9.19";
+  const VERSION = "2.9.20";
   const RELAYS = ["wss://relay.primal.net", "wss://relay.damus.io", "wss://offchain.pub", "wss://relay.snort.social", "wss://relay.nostr.net"];
   const KIND = 25050;
   const PIECE = 16000, CHUNK_OPS = 50;

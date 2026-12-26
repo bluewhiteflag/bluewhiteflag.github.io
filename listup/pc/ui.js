@@ -329,7 +329,22 @@
       (st.prices || []).filter(p => ids.has(p.item)).forEach(p => out.push({ cents: p.cents, day: p.day || p.at, store: p.store, list: st.name, listId: st.id, itemId: p.item, key: p.key }));
       mine.forEach(x => String(x.brand || "").split("\n").forEach(line => { const m = OLDP.exec(line); if (m) out.push({ cents: +m[3] * 100 + +m[4], day: dayOfFr(m[1]), store: m[2] || "", list: st.name, listId: st.id, itemId: x.id, key: "", line }); }));
     }
-    return out.sort((a, b) => a.day - b.day);
+    // un prix et sa copie sous le même nom : une seule fois, l'original d'abord
+    const isCopy = p => String(p.key || "").startsWith("c:"), roots = new Set();
+    return out.sort((a, b) => isCopy(a) - isCopy(b)).filter(p => { const k = priceRoot(p); return !roots.has(k) && !!roots.add(k); }).sort((a, b) => a.day - b.day || isCopy(b) - isCopy(a)); // même jour : le prix copié avant celui du produit
+  }
+  /** Origine d'un prix : une copie faite au scan (mergePrices) garde dans sa clé « c:produit:clé » celle du prix copié. */
+  const priceRoot = p => String(p.key || "").startsWith("c:") ? p.key : `c:${p.itemId}:${p.key || "old:" + p.day}`;
+  /** 2.9.20 (Pascal), comme Repo.mergePrices : l'historique de l'ancien nom est copié sur le produit scanné ; rien ne change ailleurs, rien en double. */
+  function mergePrices(listId, itemId, old) {
+    const x = itemNow(listId, itemId); if (!x) return;
+    const have = new Set(priceHistory(x.name).map(priceRoot));
+    for (const p of old) { const k = priceRoot(p); if (!have.has(k)) { have.add(k); LU.setPrice(listId, itemId, k, p.cents, p.day, p.store); } }
+  }
+  /** Un prix corrigé ou supprimé : ses copies ne doivent pas faire réapparaître l'ancien. */
+  function dropPriceCopies(p) {
+    const k = priceRoot(p);
+    for (const st of lists()) for (const c of st.prices || []) if (c.key === k && !(st.id === p.listId && c.item === p.itemId)) LU.setPrice(st.id, c.item, k, -1);
   }
   // 2.8.1 (Pascal) : un prix de l'historique se corrige ou se supprime ; une ancienne ligne « Prix au … » devient une op price
   const itemNow = (listId, itemId) => { const L = S().lists[listId]; return L ? LU.state(L).items.find(i => i.id === itemId) : null; };
@@ -341,10 +356,11 @@
   }
   /** 2.8.2 : même clé → le prix, le jour et le magasin sont remplacés. */
   function editPrice(p, cents, day = p.day, store = p.store) {
+    dropPriceCopies(p);
     if (p.key) LU.setPrice(p.listId, p.itemId, p.key, cents, day, store);
     else { dropOldPriceLine(p); LU.setPrice(p.listId, p.itemId, "old:" + p.day, cents, day, store); }
   }
-  const deletePrice = p => p.key ? LU.setPrice(p.listId, p.itemId, p.key, -1) : dropOldPriceLine(p);
+  const deletePrice = p => { dropPriceCopies(p); if (p.key) LU.setPrice(p.listId, p.itemId, p.key, -1); else dropOldPriceLine(p); };
   const money = c => { const a = Math.abs(c), s = lang() === "en" ? `$${Math.floor(a / 100)}.${String(a % 100).padStart(2, "0")}` : `${Math.floor(a / 100)},${String(a % 100).padStart(2, "0")} €`; return (c < 0 ? "−" : "") + s; };
   const dayTxt = t => { const d = new Date(t), dd = String(d.getUTCDate()).padStart(2, "0"), mm = String(d.getUTCMonth() + 1).padStart(2, "0"); return lang() === "en" ? `${mm}/${dd}/${d.getUTCFullYear()}` : `${dd}/${mm}/${d.getUTCFullYear()}`; };
   /** 2.8.0 : fiche déjà remplie pour ce code-barres (la plus récente), sans Internet. */
@@ -1268,8 +1284,10 @@
      * 2.9.19 (Pascal) : code-barres scanné depuis la fiche (toujours validé) : nom, Description et catégorie sont remplacés ;
      * quantité, unité, photos et couleur restent. Code inconnu : rien ne change, il est seulement retenu avec le produit.
      */
-    let forceCat = false;
+    let forceCat = false, oldPrices = [];
     const replaceScan = p => {
+      // 2.9.20 : saisi à la main jusqu'ici (aucun code) : ses prix, toutes listes, rejoignent ceux du nom scanné
+      if (p.name && !code && !x.code) oldPrices = priceHistory(d.querySelector("#nm").value.trim());
       code = p.code; source = p.source;
       if (!p.name) { toast(`Code ${p.code} · inconnu des bases, à saisir`); persist(); return; }
       d.querySelector("#nm").value = p.name;
@@ -1395,6 +1413,7 @@
         if (!isNew) { const cur = (itemNow(st.id, itemId) || x).brand || ""; f.brand = f.brand === withoutOldPrices(cur).trim() ? cur : [f.brand, oldPriceLines(cur)].filter(Boolean).join("\n"); }
         if (!itemId && proBlocked("item", st.id)) return;
         if (!itemId) itemId = LU.addItem(st.id, f); else if (changed) LU.editItem(st.id, itemId, f);
+        if (oldPrices.length) { mergePrices(st.id, itemId, oldPrices); oldPrices = []; }
         if (changed) LU.setCol(LU.colKey.item(st.id, itemId), col);
         pending.splice(0).forEach(file => LU.addTicket(st.id, file, itemId));
       }
