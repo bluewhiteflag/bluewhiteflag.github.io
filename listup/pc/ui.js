@@ -88,6 +88,8 @@
   };
   const ic = (k, fill = "#5b6276", s = 24) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="${fill}"${k === "act" ? ' fill-rule="evenodd"' : ""} d="${P[k]}"/></svg>`;
   const BLUE = "#2a4bc8";
+  /** 2.9.19 (Pascal) : logo code-barres, toujours dans un rectangle (bouton de la fiche, produits déjà scannés), comme BarcodeLogo du téléphone. */
+  const bcLogo = h => `<svg aria-hidden="true" width="${h * 1.5}" height="${h}" viewBox="0 0 30 20"><rect x="1" y="1" width="28" height="18" rx="4" fill="#fff" stroke="${BLUE}" stroke-width="1.8"/><path fill="${BLUE}" d="M6.67 4.75h1.67v10.5H6.67zM9.17 4.75H10v10.5h-.83zM10.83 4.75h2.5v10.5h-2.5zM14.17 4.75H15v10.5h-.83zM16.67 4.75h1.67v10.5h-1.67zM19.17 4.75H20v10.5h-.83zM20.83 4.75h2.5v10.5h-2.5z"/></svg>`;
   const OKGREEN = "#2f9e44"; // coches de validation (2.9.14), comme OkGreen du téléphone
 
   // ------------------------------------------------------------ catégories (comme Categories.kt)
@@ -610,7 +612,7 @@
   function row(x, st, status, hl, extra, due, price) {
     return `<div class="row ${hl.has(x.id) ? "hl" : ""} ${x.id === focusId ? "focus" : ""}" draggable="true" data-item="${x.id}"${due != null ? ` data-due="${due}"` : ""}${tintSt(itemTint(st, x))}>
       <div class="handle" title="Glisser pour déplacer">${hl.has(x.id) ? `<span class="dot"></span>` : ""}${ic("drag", "#9aa3b5", 22)}</div>${warnBtn(x, st)}${photoBadge(x, st)}
-      <div class="txt" data-act="edit" data-id="${x.id}"><b>${esc(x.name)}</b>${extra}</div>${price != null ? `<span class="lprice">${money(price)}</span>` : ""}${buttons(x, st, status)}</div>`;
+      <div class="txt" data-act="edit" data-id="${x.id}"><b>${esc(x.name)}${x.code && !st.isTodo ? `<i class="scanned" role="img" aria-label="déjà scanné" title="déjà scanné">${bcLogo(18)}</i>` : ""}</b>${extra}</div>${price != null ? `<span class="lprice">${money(price)}</span>` : ""}${buttons(x, st, status)}</div>`;
   }
   const hourOf = t => new Date(t).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" });
   const localDay = t => new Date(t).toLocaleDateString(LOC(), { day: "2-digit", month: "2-digit" });
@@ -1219,7 +1221,7 @@
     let col = isNew ? null : LU.colOf(LU.colKey.item(st.id, x.id));
     // 2.8.0 : enregistrement continu (plus de bouton Valider) ; la croix ferme, la corbeille jette (restaurable depuis la Poubelle)
     // 2.8.7 (Pascal) : fiche homogène avec le téléphone : même ordre, cadres gris avec le nom sur le cadre, fond bleu très pâle
-    const d = dialog(`<div class="dh"><h2>${isNew ? "Ajouter" : "Modifier"}</h2><button class="icon-del" data-x="del" aria-label="Supprimer" title="Supprimer">${ic("del", "#b42318", 24)}</button><button class="icon-del okg" data-x="cancel" aria-label="Fermer la fiche" title="Fermer">${ic("check", OKGREEN, 32)}</button></div>
+    const d = dialog(`<div class="dh"><h2>${isNew ? "Ajouter" : "Modifier"}</h2>${todo ? "" : `<button class="icon-del" data-x="scan" aria-label="Scanner un code-barres" title="Scanner un code-barres">${bcLogo(26)}</button>`}<button class="icon-del" data-x="del" aria-label="Supprimer" title="Supprimer">${ic("del", "#b42318", 24)}</button><button class="icon-del okg" data-x="cancel" aria-label="Fermer la fiche" title="Fermer">${ic("check", OKGREEN, 32)}</button></div>
       <label class="fld"><span class="flab">${st.isAction ? "Action" : todo ? "À faire" : "Produit"}</span><input type="text" id="nm" value="${esc(x.name)}" maxlength="120" autocomplete="off"></label>
       ${descField("brand", "Description", withoutOldPrices(x.brand))}
       ${todo ? "" : `<div class="frow"><label class="fld fcat"><span class="flab">Catégorie</span><select id="cat"><option value="">${isNew ? "Automatique" : ""}</option>${cats().map(c => `<option ${c === curCat ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="+new">+ Nouvelle catégorie…</option></select></label><div class="fld" id="lastp"></div></div>`}
@@ -1261,6 +1263,23 @@
       }
       setTimeout(() => d.querySelector("#qty").focus(), 50);
       later();
+    };
+    /**
+     * 2.9.19 (Pascal) : code-barres scanné depuis la fiche (toujours validé) : nom, Description et catégorie sont remplacés ;
+     * quantité, unité, photos et couleur restent. Code inconnu : rien ne change, il est seulement retenu avec le produit.
+     */
+    let forceCat = false;
+    const replaceScan = p => {
+      code = p.code; source = p.source;
+      if (!p.name) { toast(`Code ${p.code} · inconnu des bases, à saisir`); persist(); return; }
+      d.querySelector("#nm").value = p.name;
+      d.querySelector("#brand").value = p.source === "fiche" ? withoutOldPrices(p.brand || "") : [String(p.brand || "").trim(), p.unit && p.unit !== "piece" ? formatQty(p.qty, p.unit) : ""].filter(Boolean).join(" · "); showDesc();
+      d.querySelector("#sugg").innerHTML = "";
+      ray = p.ray || "";
+      // rayon inconnu : la catégorie déjà choisie reste
+      const c = categoryOf({ name: p.name, ray });
+      if (c !== OTHER) { d.querySelector("#cat").value = c; forceCat = true; }
+      persist(); drawLast();
     };
     const fill = p => {
       d.querySelector("#nm").value = p.name; d.querySelector("#brand").value = p.brand || ""; showDesc();
@@ -1328,6 +1347,7 @@
       if (b.dataset.day) { dates[calFor] = +b.dataset.day; calMonth = 0; showDue(); drawCal(); }
       if (b.dataset.q) { const now = new Date(); dates[calFor] = b.dataset.q === "-1" ? 0 : Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + +b.dataset.q); calMonth = 0; showDue(); drawCal(); }
       if (b.dataset.sg) fill(sugg[+b.dataset.sg]);
+      if (b.dataset.x === "scan") scanProduct(replaceScan, null, true);
       if (b.dataset.x === "addph") d.querySelector("#phf").click();
       if (b.dataset.doc) { const t = st.tickets.find(t => t.id === b.dataset.doc); if (t) openDoc(st, t); }
       if (b.dataset.x === "prices") { persist(); priceChart(d.querySelector("#nm").value.trim(), drawLast, itemId ? { listId: st.id, itemId, store: st.store } : null); }
@@ -1337,11 +1357,11 @@
       if (b.dataset.u || b.dataset.p || b.dataset.day || b.dataset.q || b.dataset.x === "clr" || b.dataset.sg) later();
     });
     // enregistrement continu : 0,8 s après le dernier changement, et à la fermeture
-    let itemId = isNew ? null : x.id, timer = 0, lastSnap = null;
+    let itemId = isNew ? null : x.id, savedCode = "", timer = 0, lastSnap = null;
     const later = () => { clearTimeout(timer); timer = setTimeout(persist, 800); };
     d.addEventListener("input", e => { later(); if (e.target.id === "nm") drawLast(); });
     d.addEventListener("change", later);
-    const snap = () => JSON.stringify([...d.querySelectorAll("input,select,textarea")].map(e => e.value).concat([unit, pr, dates.due, dates.asked, col]));
+    const snap = () => JSON.stringify([...d.querySelectorAll("input,select,textarea")].map(e => e.value).concat([code, unit, pr, dates.due, dates.asked, col]));
     lastSnap = snap();
     modal.querySelector(".veil").addEventListener("mousedown", e => { if (e.target.dataset.veil) { persist(); setTimeout(() => { if (!modal.contains(d)) done(); }, 0); } }, true);
     // 2.9.5 : nouveau produit : la liste se recentre sur lui
@@ -1363,11 +1383,13 @@
           if (!isNew) { f.qty = x.qty; f.unit = x.unit; }
         } else {
           const q = parseFloat(String(d.querySelector("#qty").value).replace(",", "."));
-          f.qty = q > 0 ? q : 1; f.unit = unit;
+          // 2.9.19 (Pascal) : nouveau produit sans quantité : 1 pièce, même si Kg ou L était choisi
+          f.qty = q > 0 ? q : 1; f.unit = isNew && isNaN(q) ? "piece" : unit;
           const c = d.querySelector("#cat").value;
-          if (c && c !== curCat) setCategory(name, c);
+          if (c && (forceCat || c !== curCat)) setCategory(name, c);
+          forceCat = false;
         }
-        if (code) { f.code = code; if (!todo && !itemId) LU.rememberProduct(st.id, { code, name, brand: f.brand, qty: f.qty, unit: f.unit, source: source || "saisie" }); }
+        if (code) { f.code = code; if (!todo && code !== savedCode) LU.rememberProduct(st.id, { code, name, brand: f.brand, qty: f.qty, unit: f.unit, source: source || "saisie" }); savedCode = code; }
         if (ray) f.ray = ray;
         // la Description garde ses anciennes lignes de prix tant qu'on ne la change pas
         if (!isNew) { const cur = (itemNow(st.id, itemId) || x).brand || ""; f.brand = f.brand === withoutOldPrices(cur).trim() ? cur : [f.brand, oldPriceLines(cur)].filter(Boolean).join("\n"); }
@@ -1726,30 +1748,36 @@
     const seen = new Set(); return { found: found.filter(p => { const k = (p.name.trim() + "|" + p.brand.trim()).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }), offA };
   }
   /** Scanner un produit : code → bases → choix à confirmer → cb(produit) ; « retour à la saisie manuelle » partout. */
-  function scanProduct(cb, onCancel) {
+  /** confirm (2.9.19, scan depuis une fiche déjà remplie) : même un code déjà connu est à valider ; un refus ne change rien. */
+  function scanProduct(cb, onCancel, confirm) {
     scanCode("Scanner un code-barres", async (code0, fmt) => {
       const code = fmt === "UPC_E" ? (upcEtoA(code0) || code0) : code0; // UPC-E déplié en UPC-A (2.7.11)
       // 2.8.0 : code déjà scanné et fiche remplie : rappelée sans aucun appel en ligne
       const known = recallByCode(code) || (code !== code0 && recallByCode(code0));
-      if (known) return cb(Object.assign({ code }, known));
+      if (known && !confirm) return cb(Object.assign({ code }, known));
       const d = overlay("");
       d.addEventListener("click", e => {
         const b = e.target.closest("button"); if (!b) return;
         if (b.dataset.x === "retry") run();
-        if (b.dataset.i) { d.close(); cb(found[+b.dataset.i]); }
-        if (b.dataset.x === "manual") { d.close(); if (!found.length) cb({ code, name: "", brand: "", qty: 1, unit: "piece", source: "saisie" }); }
+        if (b.dataset.i) { d.close(); cb(Object.assign({ code }, found[+b.dataset.i])); }
+        if (b.dataset.x === "manual") { d.close(); if (!found.length && (ended || !confirm)) cb({ code, name: "", brand: "", qty: 1, unit: "piece", source: "saisie" }); }
       });
-      let found = [];
+      let found = [], ended = false;
+      const label = p => [firstLine(MD.plain(p.brand || "")), formatQty(p.qty, p.unit), p.source === "fiche" ? "déjà scanné" : p.source].filter(Boolean).join(" · ");
       async function run() {
-        found = [];
+        found = []; ended = false;
+        if (known) { found = [known]; ended = true; return choice({}); }
         d.innerHTML = `<h2>Recherche du code ${esc(code)}</h2><div id="bs">${[OFF, UPC].map(b => `<div class="bline" data-b="${esc(b)}"><span>${esc(BASE_TITLE[b])}</span><small>en cours</small></div>`).join("")}</div>
           <div class="acts"><button class="btn-line" data-x="manual">Retour à la saisie manuelle</button></div>`;
         const res = await lookup(code, (b, a) => { const el = d.querySelector(`[data-b="${CSS.escape(b)}"] small`); if (el) el.textContent = ANSWER[a]; });
         if (!document.body.contains(d)) return;
-        found = res.found;
+        found = res.found; ended = true;
+        choice(res);
+      }
+      function choice(res) {
         const noAnswer = !found.length && ["busy", "offline", "error"].includes(res.offA);
         d.innerHTML = `<h2>${found.length ? (found.length > 1 ? "Quel produit ?" : "Est-ce ce produit ?") : noAnswer ? "Pas de réponse" : "Produit inconnu"}</h2>
-          ${found.map((p, i) => `<button class="pick" data-i="${i}"><b>${esc(p.name)}</b><small>${esc([p.brand, formatQty(p.qty, p.unit), p.source].filter(Boolean).join(" · "))}</small></button>`).join("")}
+          ${found.map((p, i) => `<button class="pick" data-i="${i}"><b>${esc(p.name)}</b><small>${esc(label(p))}</small></button>`).join("")}
           ${found.length ? "" : noAnswer ? `<div class="muted">Les bases n’ont pas pu répondre (Open Food Facts : ${esc(ANSWER[res.offA])}). Réessayez dans un moment ou saisissez le produit.</div>`
             : `<div class="muted">Aucune base ne connaît ce code. Saisissez le produit : il sera retenu pour la prochaine fois.</div>`}
           <div class="acts">${noAnswer ? `<button class="btn-line" data-x="retry">Réessayer</button>` : ""}<button class="btn-line" data-x="manual">${found.length ? "Retour à la saisie manuelle" : "Saisir à la main"}</button></div>`;

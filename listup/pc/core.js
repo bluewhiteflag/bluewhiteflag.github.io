@@ -17,7 +17,7 @@
  */
 (function (G) {
   "use strict";
-  const VERSION = "2.9.18";
+  const VERSION = "2.9.19";
   const RELAYS = ["wss://relay.primal.net", "wss://relay.damus.io", "wss://offchain.pub", "wss://relay.snort.social", "wss://relay.nostr.net"];
   const KIND = 25050;
   const PIECE = 16000, CHUNK_OPS = 50;
@@ -251,7 +251,7 @@
     if (kind === "shop" && st) op(id, "store", null, { store: st });
     if (S.ident.pro) op(id, "pro", null, { v: true });
     if (src) for (const x of src.items.filter(x => !onlyLater || x.status === "later"))
-      addItem(id, { name: x.name, qty: x.qty, unit: x.unit, brand: x.brand, born: x.addedAt, todo: kind !== "shop" ? { to: x.to, prio: x.prio, due: x.due, req: x.req || null, asked: x.asked || null } : null });
+      addItem(id, { name: x.name, qty: x.qty, unit: x.unit, brand: x.brand, code: x.code, ray: x.ray, born: x.addedAt, todo: kind !== "shop" ? { to: x.to, prio: x.prio, due: x.due, req: x.req || null, asked: x.asked || null } : null });
     listsChanged(); return id;
   }
   /** Note (2.6.4) : une liste de type « note » (titre = nom) et son texte. */
@@ -293,6 +293,7 @@
   }
   function editItem(listId, itemId, f) {
     const fill = { name: f.name, qty: f.qty, unit: f.unit, brand: f.brand || "" };
+    if (f.code) fill.code = f.code;
     if (f.todo) Object.assign(fill, { to: f.todo.to, prio: f.todo.prio, due: f.todo.due });
     if (f.todo && f.todo.req != null) fill.req = f.todo.req;
     if (f.todo && f.todo.asked != null) fill.asked = f.todo.asked;
