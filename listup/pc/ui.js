@@ -2545,46 +2545,100 @@
     if (!tessP) tessP = new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "ocr/tesseract.min.js"; sc.onload = res; sc.onerror = () => { tessP = null; rej(new Error("ocr")); }; document.head.appendChild(sc); });
     return tessP;
   }
-  /** Pages d'un PDF (3 au plus) en images, côté le plus long ≈ 2400 px (pdf.js dans pdf/, chargé à la demande, 2.7.5). */
-  async function pdfCanvases(blob) {
+  async function pdfDoc(blob) {
     const pdfjs = await import(new URL("pdf/pdf.min.mjs", location.href).href);
     pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdf/pdf.worker.min.mjs", location.href).href;
-    const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+    return pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+  }
+  /** 2.9.21 : texte contenu dans le PDF, avec sa place (vide si le PDF est scanné). */
+  async function pdfText(doc) {
+    const all = []; let y = 0;
+    for (let i = 1; i <= doc.numPages; i++) {
+      const pg = await doc.getPage(i), v = pg.getViewport({ scale: 1 });
+      for (const t of (await pg.getTextContent()).items) {
+        if (!t.str || !t.str.trim()) continue;
+        const [x, by] = v.convertToViewportPoint(t.transform[4], t.transform[5]), h = t.height || 8;
+        all.push({ text: t.str, left: x, top: by - h + y, right: x + t.width, bottom: by + y });
+      }
+      y += v.height;
+    }
+    return all;
+  }
+  const newCanvas = (w, h) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+  /** Pages à lire { w, h, piece(x, y, w, h, z) } en pixels réels (2.9.21), comme ImageCode.Page : pages d'un PDF (3 au plus) dessinées en grand… */
+  async function pdfPages(doc) {
     const out = [];
     for (let i = 1; i <= Math.min(doc.numPages, 3); i++) {
-      const pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 });
-      const vp = pg.getViewport({ scale: Math.min(8, Math.max(1, 2400 / Math.max(v0.width, v0.height))) });
-      const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-      await pg.render({ canvasContext: g, viewport: vp }).promise;
-      out.push(c);
+      const pg = await doc.getPage(i), v = pg.getViewport({ scale: 1 }), k = Math.min(5, Math.max(1, 2400 / v.width));
+      out.push({ w: Math.round(v.width * k), h: Math.round(v.height * k), piece: async (x, y, w, h, z) => {
+        const c = newCanvas(w * z, h * z), g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+        await pg.render({ canvasContext: g, viewport: pg.getViewport({ scale: k * z, offsetX: -x * z, offsetY: -y * z }) }).promise;
+        return c;
+      } });
     }
     return out;
   }
-  /** Morceaux de texte de l'image (ou des pages du PDF) ; la photo peut être de travers : on essaie aussi tournée d'un quart de tour. */
+  /** … ou image, tournée de rot degrés. */
+  function imgPage(img, rot) {
+    const W = rot ? img.height : img.width, H = rot ? img.width : img.height;
+    return { w: W, h: H, piece: async (x, y, w, h, z) => {
+      const c = newCanvas(w * z, h * z), g = c.getContext("2d");
+      g.scale(z, z); g.translate(W / 2 - x, H / 2 - y); g.rotate(rot * Math.PI / 180); g.drawImage(img, -img.width / 2, -img.height / 2);
+      return c;
+    } };
+  }
+  const articles = b => LUReceipt.parse(LUReceipt.rows(b)).lines.length;
+  /** Lit une page sans la réduire : où est le ticket (vue d'ensemble), puis morceau par morceau (comme ImageCode.readPage). */
+  async function readPage(w, p) {
+    const lines = async c => ((await w.recognize(c)).data.lines || []).map(l => ({ text: l.text.trim(), left: l.bbox.x0, top: l.bbox.y0, right: l.bbox.x1, bottom: l.bbox.y1 }));
+    const slices = async (x0, x1, z) => {
+      const all = [], step = Math.floor(1800 / z), over = Math.floor(200 / z);
+      for (let y = 0; y < p.h; y += step) {
+        const end = Math.min(y + step + over, p.h), last = y + step >= p.h;
+        for (const b of await lines(await p.piece(x0, y, x1 - x0, end - y, z))) {
+          const m = (b.top + b.bottom) / 2 / z; // une ligne n'est gardée que dans le morceau où elle est entière
+          if ((y === 0 || m >= over / 2) && (last || m < step + over / 2)) all.push(Object.assign(b, { top: b.top + y * z, bottom: b.bottom + y * z }));
+        }
+      }
+      return all;
+    };
+    let x0 = 0, x1 = p.w;
+    if (p.w > 1400) {
+      let k = Math.min(1, 2400 / Math.max(p.w, p.h));
+      const wordy = bs => bs.filter(b => (b.text.match(/[\p{L}\p{N}]/gu) || []).length >= 4);
+      let seen = wordy(await lines(await p.piece(0, 0, p.w, p.h, k)));
+      if (seen.length < 8 && k < 1) { k = 1; seen = wordy(await slices(0, p.w, 1)); } // lettres trop petites vues de loin
+      if (seen.length >= 8) {
+        const l = seen.map(b => b.left / k).sort((a, b) => a - b), r = seen.map(b => b.right / k).sort((a, b) => a - b);
+        const a = l[Math.floor(l.length / 20)], b = r[r.length - 1 - Math.floor(r.length / 20)], m = (b - a) * 0.15;
+        x0 = Math.max(0, Math.floor(a - m)); x1 = Math.min(p.w, Math.ceil(b + m));
+      }
+    }
+    // petit ticket sur la photo : lu agrandi, pour des lettres d'au moins 25 px environ (un ticket fait une quarantaine de signes de large)
+    const z = Math.min(3, 1100 / (x1 - x0));
+    return slices(x0, x1, z < 1.2 ? 1 : z);
+  }
+  /** Morceaux de texte du PDF ou de l'image ; la photo peut être de travers : on essaie aussi tournée d'un quart de tour. */
   async function ocrBoxes(blob, pdf) {
+    const doc = pdf ? await pdfDoc(blob) : null, text = pdf ? await pdfText(doc).catch(() => []) : [];
+    const read = LUReceipt.parse(LUReceipt.rows(text));
+    if (read.lines.length >= 3 && read.total != null) return text;
     await loadTess();
     const base = new URL("ocr/", location.href).href;
     const w = await Tesseract.createWorker("fra", 1, { workerPath: base + "worker.min.js", corePath: base + "tesseract-core-lstm.wasm.js", langPath: base.replace(/\/$/, ""), gzip: true });
     try {
       if (pdf) {
         const all = []; let y = 0;
-        for (const c of await pdfCanvases(blob)) {
-          const { data } = await w.recognize(c);
-          (data.lines || []).forEach(l => all.push({ text: l.text.trim(), left: l.bbox.x0, top: l.bbox.y0 + y, right: l.bbox.x1, bottom: l.bbox.y1 + y }));
-          y += c.height;
+        for (const p of await pdfPages(doc)) {
+          for (const b of await readPage(w, p)) all.push(Object.assign(b, { top: b.top + y, bottom: b.bottom + y }));
+          y += p.h * 3;
         }
-        return all;
+        return articles(all) >= read.lines.length ? all : text;
       }
       const img = await createImageBitmap(blob);
       let best = null, bestN = -1;
       for (const rot of [0, 90, 270]) {
-        const c = document.createElement("canvas"), sw = rot ? img.height : img.width, sh = rot ? img.width : img.height;
-        c.width = sw; c.height = sh; const g = c.getContext("2d");
-        g.translate(sw / 2, sh / 2); g.rotate(rot * Math.PI / 180); g.drawImage(img, -img.width / 2, -img.height / 2);
-        const { data } = await w.recognize(c);
-        const boxes = (data.lines || []).map(l => ({ text: l.text.trim(), left: l.bbox.x0, top: l.bbox.y0, right: l.bbox.x1, bottom: l.bbox.y1 }));
-        const n = LUReceipt.parse(LUReceipt.rows(boxes)).lines.length;
+        const boxes = await readPage(w, imgPage(img, rot)), n = articles(boxes);
         if (n > bestN) { best = boxes; bestN = n; }
         if (n >= 3) break;
       }

@@ -22,7 +22,8 @@
 
   // prix en fin de ligne, suivi parfois du code TVA (« A », lu aussi « À »)
   const priceAtEnd = /(-?\d{1,4})\s?[,.]\s?(\d{2})\s*[%|]?\s*(?:€|EUR|E)?\s*(?:[\p{L}0-9*]{1,2})?\s*$/iu;
-  const qtyTimes = /(\d{1,3})\s*[xX*×kK]\s*(\d{1,4})\s?[,.]\s?(\d{2})/;
+  // 2.9.21 : « 4X1.75L » est une contenance, pas 4 pièces
+  const qtyTimes = /(\d{1,3})\s*[xX*×kK]\s*(\d{1,4})\s?[,.]\s?(\d{2})(?!\s?(?:kg|gr?|[cm]?l)\b)/i;
   // 2.9.4 : poids d'un article pesé, « 0,850 kg x 2,49 €/kg » ou « 1,120kg » (3 décimales : pesée, pas une contenance « 1,5L »)
   const weightRe = /(\d{1,3})\s?[,.]\s?(\d{1,3})\s*(kg|l)\b(\s*[xX*×]\s*\d{1,4}\s?[,.]\s?\d{2}\s*(?:€|eur|e)?\s*(?:\/\s*(?:kg|l)\b)?)?/i;
   /** Poids lu dans s : { index, len, w, u } ou null (comme Receipt.weightOf). */
