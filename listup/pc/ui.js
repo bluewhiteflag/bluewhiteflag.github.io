@@ -227,6 +227,19 @@
   const respName = (st, x) => st.isAction ? ((x.to || "").trim() || memberName(st, st.creator)) : memberName(st, assigneeOf(st, x));
   const hashStr = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return h & 0x7fffffff; };
   const nameColor = (st, n) => { const m = st.members.find(m => m.active && m.name.toLowerCase() === n.toLowerCase()); return m ? memberColor(st, m.dev) : COLORS[hashStr(n.toLowerCase()) % COLORS.length]; };
+  /** 2.9.23, comme Repo.leftFor : « 3 à faire · pour Arnaud (2), moi (1) », les responsables des tâches restantes. */
+  function isMyTask(st, x) {
+    const me = S().ident, to = (x.to || "").trim(), low = s => (s || "").trim().toLowerCase();
+    if (!to) return st.creator === me.dev;
+    if (!st.isAction) return to === me.dev;
+    return low(to) === low(me.name) || st.members.some(m => m.dev === me.dev && low(m.name) === low(to));
+  }
+  function leftFor(st) {
+    const left = st.items.filter(x => x.status === "todo" || x.status === "later"), by = new Map();
+    for (const x of left) { const who = isMyTask(st, x) ? "moi" : respName(st, x), k = who.toLowerCase(), o = by.get(k); if (o) o[1]++; else by.set(k, [who, 1]); }
+    const l = [...by.values()].sort((a, b) => b[1] - a[1]);
+    return `${left.length} à faire` + (l.length ? " · pour " + l.map(([w, c]) => l.length > 1 ? `${w} (${c})` : w).join(", ") : "");
+  }
   const respColor = (st, x) => st.isAction ? nameColor(st, respName(st, x)) : memberColor(st, assigneeOf(st, x));
   const KINDS = [["shop", "cartic", "Shopping"], ["todo", "shop", "To do"], ["action", "act", "Action"], ["note", "note", "Notes"]];
   const lay = () => S().lay;
@@ -498,7 +511,7 @@
       const n = LU.unread(l).length, logo = !l.isTodo && findStore(l.store);
       return `<div class="lrow ${st && l.id === st.id ? "on" : ""} ${flash.has(l.id) ? "flash" : ""}" draggable="true" data-list="${l.id}" data-act="open" data-id="${l.id}"${tintSt(listTint(l))}>
         <span class="lic ${logo ? "w" : ""}">${logo ? storeLogo(l.store, 28) : ic(KINDS.find(k => k[0] === l.kindKey)[1], BLUE, 20)}</span>
-        <span class="nm"><b>${esc(displayName(l))}</b><small>${!l.isTodo && l.store ? storePill(l.store) + " " : ""}${l.items.filter(x => x.status === "todo" || (l.isTodo && x.status === "later")).length} ${l.isTodo ? "à faire" : "à prendre"} · ${esc(l.members.filter(m => m.active).map(m => m.name).join(", "))}</small></span>
+        <span class="nm"><b>${esc(displayName(l))}</b><small>${!l.isTodo && l.store ? storePill(l.store) + " " : ""}${esc(l.isTodo ? leftFor(l) : `${l.items.filter(x => x.status === "todo").length} à prendre · ${l.members.filter(m => m.active).map(m => m.name).join(", ")}`)}</small></span>
         ${n ? `<span class="dot" title="${n} message(s) non lu(s)"></span>` : ""}
         <button class="more" data-act="listmenu" data-id="${l.id}" aria-label="Gérer ${esc(displayName(l))}">${ic("more", "#5d6680", 20)}</button></div>`;
     };
@@ -2092,17 +2105,16 @@
 
   // ------------------------------------------------------------ Paramètres, ex À propos (comme ui/About.kt)
   function aboutView() {
-    // 2.8.0 (comme ui/About.kt) : version sous « ListUp », Partager + mini QR ; 2.9.11 : Sauvegarde (09b-sauvegarde.js)
+    // 2.8.0 (comme ui/About.kt) : version sous « ListUp » ; 2.9.11 : Sauvegarde (09b-sauvegarde.js) ; 2.9.23 : « Pro » sous la version et pas de ligne Pro en version Pro, plus de partage ni de QR code
     const flag = l => l === "fr" ? `<svg viewBox="0 0 3 2" width="36" height="24"><rect width="1" height="2" fill="#0055A4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#EF4135"/></svg>`
       : `<svg viewBox="0 0 19 10" width="36" height="24">${[...Array(13)].map((_, i) => `<rect y="${i * 10 / 13}" width="19" height="${10 / 13 + 0.02}" fill="${i % 2 ? "#fff" : "#B22234"}"/>`).join("")}<rect width="7.6" height="${70 / 13}" fill="#3C3B6E"/>${[...Array(20)].map((_, k) => `<circle cx="${7.6 * ((k % 5) + .5) / 5}" cy="${(70 / 13) * (Math.floor(k / 5) + .5) / 4}" r=".28" fill="#fff"/>`).join("")}</svg>`;
     // 2.9.9 (Pascal) : une ligne de tuiles ; types de listes, cartes, exemples et langue sont dans la fenêtre Options
     const tile = (x, icon, name, keep) => `<button class="on" data-x="${x}">${ic(icon, "#2A4BC8", 24)}<span${keep ? ' translate="no"' : ""}>${name}</span></button>`;
     const draw = () => `<button class="aclose" data-x="x" aria-label="Fermer">${ic("x", "#9aa3b5", 24)}</button>
-      <div class="ahero" translate="no"><img src="logo-fond.jpg" alt=""><b>ListUp</b><span>${esc(LU.VERSION)}</span></div>
+      <div class="ahero${LU.isPro() ? " pro" : ""}" translate="no"><img src="logo-fond.jpg" alt=""><b>ListUp</b><span>${esc(LU.VERSION)}</span>${LU.isPro() ? "<i>Pro</i>" : ""}</div>
       <div class="abody">
         <div class="akinds"><div>${tile("options", "widgets", "Options")}${tile("name", "person", esc((LU.S.ident && LU.S.ident.name) || "?"), true)}${cardsOn() ? tile("mycards", "card", "Mes cartes") : ""}</div></div>
-        ${proAboutRow()}
-        <div class="ashare"><button class="ash" data-x="share">${ic("sharei", "#fff", 22)}<span>Partager l’application</span></button><button class="amq" data-x="qr" aria-label="Agrandir le QR code"><img src="qr.png" alt=""><span class="alp">${ic("search", "#fff", 14)}</span></button></div>
+        ${LU.isPro() ? "" : proAboutRow()}
         ${backupRow()}
         <button class="abwf" data-x="bwf" translate="no"><img src="bwf.png" alt="">Blue White Flag</button>
       </div>`;
@@ -2143,7 +2155,6 @@
         w.addEventListener("click", ev => { if (ev.target.closest('[data-y="x"]')) w.close(); });
         return;
       }
-      if (b.dataset.x === "share") shareTextOut(tr("📲 ListUp, l’appli de listes partagées (Android) :") + "\nhttps://bluewhiteflag.github.io/");
       if (b.dataset.x === "options") options();
       if (b.dataset.x === "backup") backupView(() => { d.innerHTML = draw(); });
       // 2.8.8 (Pascal) : tuile du prénom ; le changement part au téléphone, qui le diffuse dans les listes
@@ -2156,11 +2167,6 @@
         const ok = () => { const v = n.querySelector("#nm").value.trim(); if (!v) return; LU.renameMe(v); close(); d.innerHTML = draw(); render(); };
         n.addEventListener("click", ev => { if (ev.target.closest('[data-x="ok"]')) ok(); });
         n.querySelector("#nm").addEventListener("keydown", ev => { if (ev.key === "Enter") ok(); });
-      }
-      if (b.dataset.x === "qr") {
-        // grand QR code sur fond blanc ; la croix ramène à l'écran Listes
-        const q = overlay(`<button class="aclose dark" data-x="x" aria-label="Fermer">${ic("x", "#141824", 24)}</button><img class="bigqr" src="qr.png" alt="QR code de téléchargement de ListUp"><div class="adl2">Télécharger ListUp</div>`, "bigqr");
-        q.addEventListener("click", ev => { if (ev.target.closest("[data-x='x']")) { q.close(); d.close(); ui.page = "lists"; ui.trash = null; render(); } });
       }
     });
   }
@@ -2986,10 +2992,9 @@
     d.style.maxWidth = "460px";
     d.addEventListener("click", e => { if (e.target.closest("[data-x='cancel']")) d.close(); });
   }
-  /** Ligne Pro de la page À propos (comme ProAboutRow) : badge Gratuit / Pro, ouvre la fenêtre ListUp Pro. */
+  /** Ligne « Passer à ListUp Pro » de la page Paramètres (version gratuite seulement, comme ProAboutRow). */
   function proAboutRow() {
-    const pro = LU.isPro();
-    return `<button class="arow" data-x="pro" style="${pro ? "" : "background:var(--grad);border-color:transparent"}"><span style="flex:1;text-align:left">${pro ? "ListUp Pro" : "Passer à ListUp Pro"}</span><span style="border-radius:99px;padding:4px 12px;font-size:13px;font-weight:700;${pro ? "background:#ffd84a;color:#0b1f6e" : "background:rgba(255,255,255,.18);color:#fff"}">${pro ? "Pro ✓" : "Gratuit"}</span></button>`;
+    return `<button class="arow" data-x="pro" style="background:var(--grad);border-color:transparent"><span style="flex:1;text-align:left">Passer à ListUp Pro</span>${ic("chevr", "#fff", 22)}</button>`;
   }
   // ------------------------------------------------------------ démarrage
   LU.on(render);

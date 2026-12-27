@@ -266,7 +266,6 @@ header.top .t small { display: flex; align-items: center; gap: 6px; }
 .lastrow { display: flex; gap: 8px; align-items: stretch; } .lastrow .lastp { flex: 1; width: auto; } .lastp b.nop { color: #8a93a8; font-weight: 400; }
 .count small.est { font-size: 13px; font-weight: 400; color: #4a5370; }
 .dh .undo:disabled, .dh .undo:disabled:hover { opacity: .35; cursor: default; background: none; } .dh .undo:not(:disabled):hover { background: #e4e9fa; }
-.ashare { display: flex; gap: 12px; align-items: center; }
 /* 2.9.1 (maquette B2) : l'éditeur tout en bas de Paramètres */
 .abwf { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; color: #fff; font-size: 20px; font-weight: 600; }
 .abwf img { width: 56px; height: 56px; display: block; }
@@ -278,13 +277,6 @@ button.abwf:hover { background: rgba(255,255,255,.06); }
 .bwfmid div { font-size: 28px; font-weight: 600; }
 .bwfct span { display: block; font-size: 13px; color: #b8c6ff; }
 .bwfct a { color: #fff; font-size: 16px; font-weight: 600; text-decoration: none; }
-.ash { flex: 1; height: 52px; border-radius: 14px; border: 0; background: linear-gradient(135deg,#5b9bff,#2a4bc8 55%,#0b1f6e); color: #fff; font: 600 16px inherit; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; }
-.amq { position: relative; width: 52px; height: 52px; border-radius: 12px; background: #fff; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
-.amq img { width: 40px; height: 40px; image-rendering: pixelated; }
-.alp { position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 11px; background: #2a4bc8; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #020b24; }
-.dlg.bigqr { width: 420px; background: #fff; align-items: center; padding: 56px 20px 28px; position: relative; }
-.bigqr img.bigqr { width: 320px; height: 320px; image-rendering: pixelated; } .aclose.dark { background: none; }
-.adl2 { font-size: 16px; color: #5d6680; }
 /* 2.8.0 : fiches larges sur PC ; Demandeur, Responsable, Échéance et Priorité sur une ligne */
 .dlg.wide { width: min(1120px, 96vw); }
 .fline { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto; gap: 12px; align-items: end; }
@@ -647,9 +639,12 @@ input.code4 { font-size: 22px; letter-spacing: 8px; text-align: center; width: 1
 .head .msgbtn .badge { position: absolute; top: 0; right: 0; font-style: normal; }
 /* 2.9.9 (Pascal) : Paramètres : logo plus grand avec nom et version dans la même police ; fenêtre Options */
 @font-face { font-family: "ListUp nom"; src: url(listup.woff2) format("woff2"); font-display: block; }
-.ahero { position: relative; flex: none; height: 340px; padding-top: 248px; box-sizing: border-box; overflow: hidden; text-align: center; color: #eef3ff; font-family: "ListUp nom", "DejaVu Sans", Verdana, sans-serif; }
+.ahero { position: relative; flex: none; height: 360px; padding-top: 248px; box-sizing: border-box; overflow: hidden; text-align: center; color: #eef3ff; font-family: "ListUp nom", "DejaVu Sans", Verdana, sans-serif; }
 .ahero img { position: absolute; top: -192px; left: 50%; width: 389px; margin-left: -194.5px; }
 .ahero b, .ahero span { position: relative; display: block; font-weight: 400; } .ahero b { font-size: 40px; line-height: 46px; } .ahero span { font-size: 22px; line-height: 28px; }
+.ahero i { position: relative; display: block; font-style: normal; font-size: 18px; line-height: 24px; color: #fff; }
+/* version Pro : pas de ligne ListUp Pro (52 + 12 px), le logo et la suite descendent d'autant */
+.ahero.pro { height: 424px; padding-top: 312px; } .ahero.pro img { top: -128px; }
 .dlg.options { width: 380px; background: #eef1f8; gap: 8px; padding: 8px 14px 16px; }
 .ophead { display: flex; align-items: center; } .ophead h2 { flex: 1; margin: 0; padding-left: 4px; }
 .ophead button { width: 46px; height: 46px; border: 0; border-radius: 12px; background: transparent; display: grid; place-items: center; cursor: pointer; } .ophead button:hover { background: #e4e9fa; }
