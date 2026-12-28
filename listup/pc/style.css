@@ -300,9 +300,9 @@ button.abwf:hover { background: rgba(255,255,255,.06); }
 .pclist button { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px; text-align: left; background: #fff; border: 1px solid #e1e5ee; border-radius: 10px; padding: 6px 12px; font: inherit; cursor: pointer; }
 .pclist button.on { background: #e4e9fa; }
 .pedit input { width: 64px; font-size: 13px; font-weight: 600; padding: 1px 6px; border: 1px solid #c3cadb; border-radius: 6px; margin: 0 2px; }
-/* 2.8.0 : Poubelle */
-.trashsec { color: #7a839a; margin-top: 14px; } .trashsec svg path { fill: #7a839a; }
-.emptytrash { border: 0; background: none; color: #b42318; font: 600 13px inherit; font-family: inherit; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+/* 2.8.0 : Corbeille ; 2.9.28 : étiquette comme les autres types, repliable */
+.trashsec .gt { flex: 1; display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 30px; } .trashsec .gt b { flex: 1; font-weight: 600; }
+.lrow.trow { margin-bottom: 2px; }
 .lrow.trow .lic { background: none; } .lrow.trow .tl { color: #5b6276; } .lrow.trow .tn { font-weight: 600; color: #7a839a; padding: 0 8px; }
 .tempty { font-size: 13px; color: #7a839a; padding: 4px 10px; }
 .tlist { font-size: 13px; font-weight: 600; color: #2a4bc8; margin: 14px 4px 6px; }
@@ -310,7 +310,7 @@ button.abwf:hover { background: rgba(255,255,255,.06); }
 .trow2 .nm { flex: 1; display: flex; flex-direction: column; } .trow2 small { color: #5d6680; font-size: 13px; }
 .btn-line.red { color: #b42318; border-color: #b42318; }
 
-/* 2.6.1 : harmonisation (choix de Pascal) — gros boutons 52, boutons carrés 46, contour bleu 1,5 */
+/* 2.6.1 : harmonisation (choix) — gros boutons 52, boutons carrés 46, contour bleu 1,5 */
 .btn-grad.tall { height: 52px; font-size: 16px; }
 .btn-red:hover { filter: brightness(1.08); }
 textarea#ct { min-height: 120px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; resize: vertical; }
@@ -383,6 +383,14 @@ mark { background: #ffe58a; color: inherit; border-radius: 3px; }
 .notesheet .ntext { flex: 1; border: 0; font: inherit; font-size: 16px; line-height: 1.5; outline: none; padding: 4px 2px; min-height: 0; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #1b1f2a; }
 .notesheet .ntext.empty::before { content: attr(data-ph); color: #9aa1b3; pointer-events: none; }
 .fbar { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 4px; border-bottom: 1px solid #e1e5ee; overflow-x: auto; flex: none; scrollbar-width: none; }
+.fwrap { position: relative; flex: none; }
+/* 2.9.28 : pastille = couleur du texte, et sa rangée de 8 couleurs */
+.fbar .fdot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1.5px #c9cfdc; }
+.fpal { position: absolute; top: 46px; z-index: 5; display: flex; background: #fff; border-radius: 14px; padding: 5px; box-shadow: 0 4px 18px rgba(15,22,48,.28); }
+.fpal[hidden] { display: none; }
+.fpal button { width: 41px; height: 46px; border: 0; background: none; padding: 0; display: grid; place-items: center; cursor: pointer; }
+.fpal span { width: 28px; height: 28px; border-radius: 50%; }
+.fpal .now span { outline: 2.5px solid #2a4bc8; outline-offset: 2px; }
 .fbar button { width: 36px; height: 36px; flex: none; border: 0; background: none; border-radius: 8px; display: grid; place-items: center; cursor: pointer; padding: 0; }
 .fbar button:hover { background: #eef1f8; }
 .fbar button.on { background: #e4e9fa; }
@@ -400,6 +408,13 @@ mark { background: #ffe58a; color: inherit; border-radius: 3px; }
 .ntext .u.st, .ntx .u.st { text-decoration: underline line-through; }
 .ntext .hl, .ntx .hl { background: #ffe58a; border-radius: 3px; }
 .ntext .ln, .ntx .ln { color: #2a4bc8; text-decoration: underline; }
+.ntext .tc1, .ntx .tc1 { color: #e03131; }
+.ntext .tc2, .ntx .tc2 { color: #f76707; }
+.ntext .tc3, .ntx .tc3 { color: #2f9e44; }
+.ntext .tc4, .ntx .tc4 { color: #1c7ed6; }
+.ntext .tc5, .ntx .tc5 { color: #7048e8; }
+.ntext .tc6, .ntx .tc6 { color: #e64980; }
+.ntext .tc7, .ntx .tc7 { color: #868e96; }
 .ntext .done, .ntx .done { color: #8a92a8; text-decoration: line-through; }
 .ntext .num, .ntx .num { color: #2a4bc8; font-weight: 600; }
 .ntext .ind, .ntx .ind { letter-spacing: .7em; } /* 2.8.5 : retrait des sous-puces */
@@ -590,9 +605,10 @@ input.code4 { font-size: 22px; letter-spacing: 8px; text-align: center; width: 1
 .head .setbtn { margin-left: auto; background: transparent; cursor: pointer; } .head .setbtn:hover { background: #eef2fd; }
 .arow .grow { text-align: left; }
 .akinds > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.akinds button { position: relative; height: 64px; border-radius: 14px; background: transparent; border: 1px solid rgba(255,255,255,.35); color: #c9d6f5; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; padding: 0; }
+.akinds button { position: relative; min-height: 64px; border-radius: 14px; background: transparent; border: 1px solid rgba(255,255,255,.35); color: #c9d6f5; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; padding: 0; }
+.akinds button span { max-width: 100%; padding: 0 4px; box-sizing: border-box; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } /* 2.9.27 : prénom long à la ligne */
 .akinds button.on { background: #fff; border: 2px solid #fff; color: #2a4bc8; }
-/* 2.8.5 (Pascal) : nom du champ posé sur le cadre, comme sur le téléphone */
+/* 2.8.5 : nom du champ posé sur le cadre, comme sur le téléphone */
 .dlg .fld { position: relative; display: block; margin-top: 6px; }
 .dlg .fld > .flab { position: absolute; top: -8px; left: 10px; z-index: 1; padding: 0 4px; background: #fff; font-size: 12px; line-height: 16px; color: #5d6680; pointer-events: none; }
 .dlg .fld:focus-within > .flab { color: #2a4bc8; }
@@ -605,7 +621,7 @@ input.code4 { font-size: 22px; letter-spacing: 8px; text-align: center; width: 1
 .descpanel .dh { display: flex; align-items: center; gap: 4px; }
 .descpanel .dh h2 { flex: 1; }
 .descpanel .fbar .kb { display: none; }
-/* 2.8.7 (Pascal) : fiche élément homogène avec le téléphone : fond bleu très pâle, cadres gris avec le nom sur le cadre */
+/* 2.8.7 : fiche élément homogène avec le téléphone : fond bleu très pâle, cadres gris avec le nom sur le cadre */
 .dlg.fiche { width: min(600px, 96vw); background: #eef2fc; display: flex; flex-direction: column; gap: 12px; }
 .dlg.fiche .fld > .flab { background: #eef2fc; }
 .dlg.fiche .fld > input, .dlg.fiche .fld > select { background: transparent; border-color: #b9bfcc; height: 50px; }
@@ -631,13 +647,13 @@ input.code4 { font-size: 22px; letter-spacing: 8px; text-align: center; width: 1
 /* 2.9.5 : bouton « Scanner » à côté de « + Ajouter » ; produit ajouté entouré quelques secondes */
 .bar .scanb { height: 52px; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
 .row.focus { outline: 2px solid var(--blue); outline-offset: 1px; }
-/* 2.9.8 (Pascal) : Messagerie à côté de Paramètres, 3 lignes de tuiles */
+/* 2.9.8 : Messagerie à côté de Paramètres, 3 lignes de tuiles */
 .head { min-height: 54px; }
 .head .msgbtn:hover { background: #eef2fd; }
 .head .msgbtn { margin-left: auto; background: transparent; cursor: pointer; } .head .setbtn { margin-left: 0; }
 .head .msgbtn span { width: 46px; height: 32px; border-radius: 16px; display: grid; place-items: center; } .head .msgbtn.on span { background: #e4e9fa; }
 .head .msgbtn .badge { position: absolute; top: 0; right: 0; font-style: normal; }
-/* 2.9.9 (Pascal) : Paramètres : logo plus grand avec nom et version dans la même police ; fenêtre Options */
+/* 2.9.9 : Paramètres : logo plus grand avec nom et version dans la même police ; fenêtre Options */
 @font-face { font-family: "ListUp nom"; src: url(listup.woff2) format("woff2"); font-display: block; }
 .ahero { position: relative; flex: none; height: 360px; padding-top: 248px; box-sizing: border-box; overflow: hidden; text-align: center; color: #eef3ff; font-family: "ListUp nom", "DejaVu Sans", Verdana, sans-serif; }
 .ahero img { position: absolute; top: -192px; left: 50%; width: 389px; margin-left: -194.5px; }

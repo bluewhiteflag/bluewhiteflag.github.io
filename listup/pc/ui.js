@@ -88,7 +88,7 @@
   };
   const ic = (k, fill = "#5b6276", s = 24) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="${fill}"${k === "act" ? ' fill-rule="evenodd"' : ""} d="${P[k]}"/></svg>`;
   const BLUE = "#2a4bc8";
-  /** 2.9.19 (Pascal) : logo code-barres, toujours dans un rectangle (bouton de la fiche, produits déjà scannés), comme BarcodeLogo du téléphone. */
+  /** 2.9.19 : logo code-barres, toujours dans un rectangle (bouton de la fiche, produits déjà scannés), comme BarcodeLogo du téléphone. */
   const bcLogo = h => `<svg aria-hidden="true" width="${h * 1.5}" height="${h}" viewBox="0 0 30 20"><rect x="1" y="1" width="28" height="18" rx="4" fill="#fff" stroke="${BLUE}" stroke-width="1.8"/><path fill="${BLUE}" d="M6.67 4.75h1.67v10.5H6.67zM9.17 4.75H10v10.5h-.83zM10.83 4.75h2.5v10.5h-2.5zM14.17 4.75H15v10.5h-.83zM16.67 4.75h1.67v10.5h-1.67zM19.17 4.75H20v10.5h-.83zM20.83 4.75h2.5v10.5h-2.5z"/></svg>`;
   const OKGREEN = "#2f9e44"; // coches de validation (2.9.14), comme OkGreen du téléphone
 
@@ -273,12 +273,12 @@
   function toast(t) { t = tr(t); toastEl.textContent = t; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.hidden = true, 3000); }
 
   const allLists = () => Object.values(S().lists).map(L => LU.state(L)).filter(st => !st.members.some(m => m.dev === S().ident.dev && !m.active));
-  // 2.8.0 : listes visibles = hors poubelle ; exemples seulement ceux de la langue choisie, et si la case est cochée
+  // 2.8.0 : listes visibles = hors corbeille ; exemples seulement ceux de la langue choisie, et si la case est cochée
   const lang = () => ui.lang || ((navigator.language || "fr").toLowerCase().startsWith("fr") ? "fr" : "en");
   const exOk = l => { const x = (lay().ex || {})[l.id]; return !x || (lay().showEx !== false && x === lang()); };
   const lists = () => allLists().filter(l => !(lay().trash || {})[l.id] && kindOn(l.kindKey) && exOk(l));
   const trashedLists = () => allLists().filter(l => (lay().trash || {})[l.id] && kindOn(l.kindKey)).sort((a, b) => lay().trash[b.id] - lay().trash[a.id]);
-  // ---------- Poubelle (2.8.0, comme Repo.kt) : listes jetées, éléments jetés, rien n'est effacé sans « Vider »
+  // ---------- Corbeille (2.8.0, comme Repo.kt) : listes jetées, éléments jetés, rien n'est effacé sans « Vider »
   const editLay = f => { const l = JSON.parse(JSON.stringify(lay())); l.trash = l.trash || {}; l.purged = l.purged || []; f(l); LU.setLay(l); };
   const trashList = id => editLay(l => { l.trash[id] = Date.now(); });
   const untrashList = id => editLay(l => { delete l.trash[id]; });
@@ -289,6 +289,8 @@
   }
   const restoreItem = (listId, g) => LU.restore(listId, g.item.id, g.item.status);
   const purgeItems = keys => editLay(l => { l.purged = [...new Set(l.purged.concat(keys))]; });
+  /** Nombre d'éléments et de listes dans la corbeille (types cochés). */
+  const trashCount = () => trashedLists().length + ["shop", "todo", "action"].filter(kindOn).reduce((a, k) => a + thrown(k).length, 0);
   function emptyTrash() {
     const keys = ["shop", "todo", "action"].flatMap(k => thrown(k).map(([l, g]) => l.id + ":" + g.item.id));
     Object.keys(lay().trash || {}).forEach(id => LU.deleteList(id));
@@ -348,7 +350,7 @@
   }
   /** Origine d'un prix : une copie faite au scan (mergePrices) garde dans sa clé « c:produit:clé » celle du prix copié. */
   const priceRoot = p => String(p.key || "").startsWith("c:") ? p.key : `c:${p.itemId}:${p.key || "old:" + p.day}`;
-  /** 2.9.20 (Pascal), comme Repo.mergePrices : l'historique de l'ancien nom est copié sur le produit scanné ; rien ne change ailleurs, rien en double. */
+  /** 2.9.20, comme Repo.mergePrices : l'historique de l'ancien nom est copié sur le produit scanné ; rien ne change ailleurs, rien en double. */
   function mergePrices(listId, itemId, old) {
     const x = itemNow(listId, itemId); if (!x) return;
     const have = new Set(priceHistory(x.name).map(priceRoot));
@@ -359,7 +361,7 @@
     const k = priceRoot(p);
     for (const st of lists()) for (const c of st.prices || []) if (c.key === k && !(st.id === p.listId && c.item === p.itemId)) LU.setPrice(st.id, c.item, k, -1);
   }
-  // 2.8.1 (Pascal) : un prix de l'historique se corrige ou se supprime ; une ancienne ligne « Prix au … » devient une op price
+  // 2.8.1 : un prix de l'historique se corrige ou se supprime ; une ancienne ligne « Prix au … » devient une op price
   const itemNow = (listId, itemId) => { const L = S().lists[listId]; return L ? LU.state(L).items.find(i => i.id === itemId) : null; };
   const oldPriceLines = b => String(b || "").split("\n").filter(l => OLDP.test(l)).join("\n");
   function dropOldPriceLine(p) {
@@ -417,7 +419,7 @@
     const draw = () => {
       const add = ctx ? `<button class="btn-line addp" data-x="padd">${ic("plus", BLUE, 22)}Ajouter un prix</button>` : "";
       if (!pts.length) { d.querySelector("#pc-body").innerHTML = add + `<div class="muted">Aucun prix relevé.</div>`; return; }
-      // 2.9.17 (Pascal) : barres horizontales à des prix ronds, étiquettes sur le plus haut (rouge) et le plus bas (vert)
+      // 2.9.17 : barres horizontales à des prix ronds, étiquettes sur le plus haut (rouge) et le plus bas (vert)
       const lo = Math.min(...pts.map(p => p.cents)), hi = Math.max(...pts.map(p => p.cents)), W = 520, H = 250, ticks = priceTicks(lo, hi);
       const L = 14 + 7.5 * Math.max(...ticks.map(c => money(c).length)), t0 = ticks[0], t1 = ticks[ticks.length - 1];
       const py = c => H - 38 - (c - t0) / (t1 - t0) * (H - 76);
@@ -471,7 +473,7 @@
     // (2.7.11 : aussi les champs de la page Messagerie, avec leur texte)
     const a = document.activeElement, keepId = a && (a.id === "nq" || (a.id || "").startsWith("mq")) ? a.id : null,
       keep = keepId ? [a.selectionStart, a.selectionEnd, a.value] : null;
-    // 2.7.11 (Pascal) : Mes cartes et Messagerie sont des pages de l'écran principal (2.9.8 : Messagerie en haut de la colonne, Mes cartes par sa tuile de Paramètres), plus des fenêtres
+    // 2.7.11 : Mes cartes et Messagerie sont des pages de l'écran principal (2.9.8 : Messagerie en haut de la colonne, Mes cartes par sa tuile de Paramètres), plus des fenêtres
     if (ui.page === "cards" && !cardsOn()) ui.page = "lists";
     const page = ui.page || "lists";
     app.innerHTML = `<div class="shell">${sidebar(ls, st)}<main>${page === "cards" ? `<div id="wallet" class="wpage"></div>` : page === "msg" ? msgPage(ls) : ui.trash ? thrownView(ui.trash)
@@ -545,13 +547,17 @@
           ${shut ? "" : `<div class="gin">${inside.map(lrowK).join("")}</div>`}</div>`;
       }
     }
-    // 2.8.0 : la Poubelle, 5e type, toujours tout en bas (pas de bouton de tri pour la remonter)
+    // 2.8.0 : la Corbeille, 5e type, toujours tout en bas (pas de bouton de tri pour la remonter) ;
+    // 2.9.28 : repliée par défaut, même étiquette et même menu ⋯ que les autres types
     const tl = trashedLists(), th = ["shop", "todo", "action"].filter(kindOn).map(k => [k, thrown(k).length]).filter(x => x[1]);
-    html += `<div class="sec trashsec">${ic("del", "#7a839a", 18)}POUBELLE<span class="grow"></span>${tl.length || th.length ? `<button class="emptytrash" data-act="emptytrash">${ic("delforever", "#b42318", 18)}Vider la poubelle</button>` : ""}</div>`;
-    html += th.map(([k, n]) => `<div class="lrow trow ${ui.trash === k ? "on" : ""}" data-act="thrown" data-v="${k}" role="button" tabindex="0"><span class="lic">${ic(KINDS.find(x => x[0] === k)[1], "#7a839a", 20)}</span><span class="nm"><b>${THROWN[k]}</b></span><span class="tn">${n}</span></div>`).join("");
-    html += tl.map(l => `<div class="lrow trow"><span class="lic">${ic(KINDS.find(k => k[0] === l.kindKey)[1], "#7a839a", 20)}</span><span class="nm"><span class="tl">${esc(displayName(l))}</span></span>
+    const tn = trashCount(), tOpen = !!ui.trashOpen, tst = tintSt(LU.colOf(LU.colKey.section("trash")));
+    html += `<div class="sec trashsec"><span class="gt" data-act="fold-trash" role="button" tabindex="0" aria-expanded="${tOpen}" aria-label="${tOpen ? "Replier la corbeille" : "Déplier la corbeille"}">${ic("del", BLUE, 18)}<b>${tr("Corbeille").toUpperCase()} · ${tn}</b>${ic(tOpen ? "down" : "right", BLUE, 20)}</span><button class="more secmore" data-act="trashmenu" aria-label="Gérer la section Corbeille">${ic("moreh", BLUE, 22)}</button></div>`;
+    if (tOpen) {
+      html += th.map(([k, n]) => `<div class="lrow trow ${ui.trash === k ? "on" : ""}" data-act="thrown" data-v="${k}" role="button" tabindex="0"${tst}><span class="lic">${ic(KINDS.find(x => x[0] === k)[1], "#7a839a", 20)}</span><span class="nm"><b>${THROWN[k]}</b></span><span class="tn">${n}</span></div>`).join("");
+      html += tl.map(l => `<div class="lrow trow"${tst}><span class="lic">${ic(KINDS.find(k => k[0] === l.kindKey)[1], "#7a839a", 20)}</span><span class="nm"><span class="tl">${esc(displayName(l))}</span></span>
       <button class="more" data-act="untrash" data-id="${l.id}" aria-label="Restaurer « ${esc(displayName(l))} »" title="Restaurer">${ic("undo", BLUE, 20)}</button><button class="more" data-act="purgelist" data-id="${l.id}" aria-label="Effacer « ${esc(displayName(l))} » définitivement" title="Effacer définitivement">${ic("x", "#b42318", 20)}</button></div>`).join("");
-    if (!tl.length && !th.length) html += `<div class="tempty">La poubelle est vide.</div>`;
+      if (!tn) html += `<div class="tempty">La corbeille est vide.</div>`;
+    }
     html += `<div class="foot"><span>PC relié au téléphone de ${esc(S().ident.name)}</span><button data-act="unlink">Délier ce PC</button></div>`;
     html += `</aside>`;
     return html;
@@ -578,7 +584,7 @@
   }
   // listes sorties d'un groupe : surlignées 5 minutes
   const flash = new Set();
-  /** 2.9.5 (Pascal) : produit que je viens d'ajouter : la liste défile pour le mettre au centre, entouré quelques secondes. */
+  /** 2.9.5 : produit que je viens d'ajouter : la liste défile pour le mettre au centre, entouré quelques secondes. */
   let focusId = null;
   function focusItem(id) {
     focusId = id;
@@ -673,7 +679,7 @@
     const priced = [...lp.values()], n = rows.length, p = priced.length;
     const label = `<b>${n}</b> ` + (!p ? `produit${n > 1 ? "s" : ""}`
       : `produit${n > 1 ? "s" : ""} pour <b>${money(priced.reduce((a, c) => a + c, 0))}</b>` + (p < n ? ` <small class="est">(${p} article${p > 1 ? "s" : ""})</small>` : ""));
-    // 2.9.5 (Pascal, option B) : petit bouton « Scanner » à droite de « + Ajouter »
+    // 2.9.5 (option B) : petit bouton « Scanner » à droite de « + Ajouter »
     let html = countBar(rows.length, label, keys, status === "todo" ? `<button class="btn-grad tall right" data-act="add">+ Ajouter</button><button class="btn-line tall scanb" data-act="scanadd">${ic("scan", BLUE, 20)}Scanner</button>` : "");
     if (!cs.length) return html + `<div class="empty">${status === "todo" ? "Rien à prendre." : status === "later" ? "Rien de reporté." : "Rien dans le caddie."}</div>`;
     const closed = new Set(S().closed);
@@ -727,7 +733,7 @@
     const n = rows.length;
     // le compteur est dans la barre du haut (2.6.2) ; seuls les anciens « reportés » le gardent ici
     const label = status === "later" ? `<b>${n}</b> ${n > 1 ? "reportés" : "reporté"}` : "";
-    // 2.8.6 (Pascal) : sur PC, tous les tris sur une seule ligne (le téléphone garde 2 lignes, écran étroit)
+    // 2.8.6 : sur PC, tous les tris sur une seule ligne (le téléphone garde 2 lignes, écran étroit)
     const sl = [["req", "Demandeur"], ...(st.isAction ? [["asked", "Demande"]] : []), ["person", "Responsable"], ["date", "Échéance"], ["prio", "Priorité"]];
     const lines = [sl];
     const sorts = `<div class="sorts">${lines.map(line => `<div class="sline">${line.map(([k, l]) => `<button class="${so.k === k ? "on" : ""}" data-act="sort" data-v="${k}">${l}${so.k === k ? (so.asc ? " ↓" : " ↑") : ""}</button>`).join("")}</div>`).join("")}</div>`;
@@ -786,7 +792,7 @@
     html += `<div class="docs">${st.tickets.slice().reverse().map(t => {
       const it = t.item ? st.items.find(x => x.id === t.item) : null;
       const th = thumbs.get(t.id);
-      // 2.7.5 (Pascal) : petite croix en haut à droite pour supprimer (avec confirmation)
+      // 2.7.5 : petite croix en haut à droite pour supprimer (avec confirmation)
       return `<div class="doc" data-act="opendoc" data-id="${t.id}"><button class="docx" data-act="deldoc" data-id="${t.id}" aria-label="Supprimer" title="Supprimer">${ic("x", "#fff", 16)}</button><div class="th" data-th="${t.id}">${th ? `<img src="${th}" alt="">` : esc(ext(t))}</div>
         <div class="cap">${esc(it ? it.name : t.file || "Document")}<small>${esc(t.who)} · ${new Date(t.at).toLocaleDateString(LOC())}</small></div></div>`;
     }).join("")}</div>`;
@@ -806,7 +812,7 @@
   function close() { modal.innerHTML = ""; }
   function dialog(html) { modal.innerHTML = `<div class="veil" data-veil="1"><div class="dlg" role="dialog" aria-modal="true">${html}</div></div>`; const f = modal.querySelector("input,textarea"); if (f) f.focus(); return topActs(modal.querySelector(".dlg")); }
   /**
-   * 2.7.5 (choix B de Pascal) : la croix « Annuler / Fermer » va tout à gauche du haut de la fenêtre,
+   * 2.7.5 (choix B) : la croix « Annuler / Fermer » va tout à gauche du haut de la fenêtre,
    * la validation devient une coche verte tout à droite ; plus de ligne de boutons en bas.
    * Les confirmations (askConfirm, classe keepacts) gardent leurs deux boutons.
    */
@@ -841,7 +847,7 @@
     return dlg;
   }
   modal.addEventListener("mousedown", e => { if (e.target.dataset && e.target.dataset.veil) close(); });
-  // 2.7.7 (Pascal) : œil / œil barré pour afficher ou cacher le code d'une note verrouillée
+  // 2.7.7 : œil / œil barré pour afficher ou cacher le code d'une note verrouillée
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-eye]"); if (!b) return;
     // 2.8.0 : un seul œil pour le code et sa confirmation (data-eye="c1,c2")
@@ -852,7 +858,7 @@
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape") { close(); closeMenu(); } });
   // page plein écran pour écrire une Description (2.6.3) ; la coche verte (ou Échap) ferme et garde le texte
-  /** Description en grand (2.8.5, Pascal) : même éditeur que les notes (barre de mise en forme, ↶ ↷, Tab = sous-puce). */
+  /** Description en grand (2.8.5) : même éditeur que les notes (barre de mise en forme, ↶ ↷, Tab = sous-puce). */
   function descEditor(title, value, onClose) {
     const w = document.createElement("div"); w.className = "descfull";
     w.innerHTML = `<div class="descpanel notedlg" role="dialog" aria-modal="true"><div class="dh"><h2></h2><button class="icon-del undo" data-x="undo" aria-label="Retour arrière" title="Retour arrière (Ctrl+Z)" disabled>${ic("undo", BLUE, 24)}</button><button class="icon-del undo" data-x="redo" aria-label="Retour avant" title="Retour avant (Ctrl+Y)" disabled>${ic("redo", BLUE, 24)}</button><button class="icon-del okg" data-x="close" aria-label="Fermer" title="Fermer">${ic("check", OKGREEN, 32)}</button></div><div class="ntext" spellcheck="true" data-ph="Écrire la description…"></div></div>`;
@@ -965,7 +971,7 @@
       if (L.kind === "c" || L.kind === "x") { pre.set(L.ps, [L.kind === "c" ? "ck" : "ck on", L.kind === "c" ? "☐" : "☑", L.len - L.ind]); if (L.kind === "x") add("done", L.start + L.len, L.end); }
       if (L.kind === "ol") add("num", L.ps, L.start + L.len);
     }
-    for (const x of P.spans) add({ b: "b", i: "i", u: "u", s: "st", h: "hl", a: "ln" }[x.k], x.s, x.e);
+    for (const x of P.spans) add({ b: "b", i: "i", u: "u", s: "st", h: "hl", a: "ln" }[x.k] || "tc" + (Object.keys(MD.COLORS).indexOf(x.k[1]) + 1), x.s, x.e);
     for (const [s, e] of P.marks.concat(P.empties)) add("mk", s, e);
     // 2.8.7 : classes qh / qhc (« q » était déjà pris par les cartes de questions : gros blocs jaunes)
     if (q) hitsIn(t, q).forEach(k => add(k === cur ? "qhc" : "qh", k, k + String(q).trim().length));
@@ -1005,24 +1011,43 @@
       const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r);
       if (scroll) { const box = r.getBoundingClientRect(), pb = el.getBoundingClientRect(); el.scrollTop += box.top - pb.top - el.clientHeight / 2; }
     }
-    function draw(s, e) { el.innerHTML = mdSpans(t, q, -1, true); el.classList.toggle("empty", !t); if (s != null) select(s, e); bar.querySelectorAll("button[data-f]").forEach(b => b.classList.toggle("on", !!onNow[b.dataset.k])); }
-    let onNow = {};
+    function draw(s, e) { el.innerHTML = mdSpans(t, q, -1, true); el.classList.toggle("empty", !t); if (s != null) select(s, e); lit(); }
+    let onNow = {}, os = 0; // [os] : curseur ou début de sélection avant la frappe
+    // boutons allumés, pastille à la couleur du texte (2.9.28)
+    const colNow = () => (Object.keys(onNow).find(k => k[0] === "#") || "#").slice(1);
+    function lit() {
+      bar.querySelectorAll("button[data-f]").forEach(b => b.classList.toggle("on", !!onNow[b.dataset.k]));
+      bar.querySelector(".fdot").style.background = MD.COLORS[colNow()] || "#1b1f2a";
+    }
     const refresh = () => {
       const [s, e] = getSel();
       // curseur parti ailleurs : une mise en forme en attente (« **** ») est retirée
       const f = MD.tidy(t, s, e); if (f.t !== t) { t = f.t; onNow = MD.active(t, f.s, f.e); draw(f.s, f.e); return; }
-      onNow = MD.active(t, s, e); bar.querySelectorAll("button[data-f]").forEach(b => b.classList.toggle("on", !!onNow[b.dataset.k])); };
+      // clic au milieu d'un signe caché : le curseur va du côté du texte mis en forme
+      if (s === e) { const p = MD.snap(t, s); if (p !== s) { select(p, p); return; } }
+      onNow = MD.active(t, s, e); lit(); };
     function apply(r, keep) {
       if (!keep) push();
       t = r.t; if (t && t[0] !== t[0].toUpperCase()) t = cap(t);
       const f = MD.fix(t, r.s, r.e); t = f.t;
       onNow = MD.active(t, f.s, f.e); draw(f.s, f.e); reveal();
     }
-    const BTN = [["b", "fbold", "Gras (Ctrl+B)"], ["i", "fital", "Italique (Ctrl+I)"], ["u", "funder", "Souligné (Ctrl+U)"], ["s", "fstrike", "Barré"], null,
+    const BTN = [["b", "fbold", "Gras (Ctrl+B)"], ["i", "fital", "Italique (Ctrl+I)"], ["col"], ["u", "funder", "Souligné (Ctrl+U)"], ["s", "fstrike", "Barré"], null,
       ["c", "fcheck", "Liste à cocher"], ["ul", "ful", "Liste à puces"], ["ol", "fol", "Liste numérotée"], ["in", "findent", "Sous-puce (Tab)"], ["out", "foutdent", "Remonter la puce (Maj+Tab)"], ["title", "ftitle", "Titre"], null,
       ["hl", "fhl", "Surligner"], ["a", "flink", "Lien"], ["clear", "fclear", "Effacer la mise en forme"]];
-    const bar = document.createElement("div"); bar.className = "fbar";
-    bar.innerHTML = BTN.map(b => b ? `<button type="button" data-f="1" data-k="${b[0]}" title="${b[2]}" aria-label="${b[2]}">${ic(b[1], BLUE, 20)}</button>` : `<i class="sep"></i>`).join("") + `<span class="kb">Ctrl+B · Ctrl+I · Ctrl+U</span>`;
+    const bar = document.createElement("div"); bar.className = "fwrap";
+    const CNAMES = ["Noir", "Rouge", "Orange", "Vert", "Bleu", "Violet", "Rose", "Gris"];
+    bar.innerHTML = `<div class="fbar">` + BTN.map(b => b && b[0] === "col" ? `<button type="button" data-col="1" title="Couleur du texte" aria-label="Couleur du texte" aria-haspopup="true"><span class="fdot"></span></button>` : b ? `<button type="button" data-f="1" data-k="${b[0]}" title="${b[2]}" aria-label="${b[2]}">${ic(b[1], BLUE, 20)}</button>` : `<i class="sep"></i>`).join("") + `<span class="kb">Ctrl+B · Ctrl+I · Ctrl+U</span></div>
+      <div class="fpal" role="group" aria-label="Couleur du texte" hidden>${["", ...Object.keys(MD.COLORS)].map((c, i) => `<button type="button" data-c="${c}" title="${CNAMES[i]}" aria-label="${CNAMES[i]}"><span style="background:${MD.COLORS[c] || "#1b1f2a"}"></span></button>`).join("")}</div>`;
+    const pal = bar.querySelector(".fpal"), dotB = bar.querySelector("[data-col]");
+    function palette(show) {
+      pal.hidden = !show; dotB.classList.toggle("on", show); if (!show) return;
+      pal.style.left = Math.max(4, dotB.offsetLeft - bar.firstElementChild.scrollLeft - 6) + "px";
+      pal.querySelectorAll("button").forEach(b => b.classList.toggle("now", b.dataset.c === colNow()));
+    }
+    document.addEventListener("mousedown", e => { if (!bar.contains(e.target)) palette(false); });
+    /** Met [x] à la place de la sélection, sans abîmer les signes cachés. */
+    const put = (s, e, x) => { const n = t.slice(0, s) + x + t.slice(e), c = s + x.length; apply(MD.typed(t, n, s, c) || { t: n, s: c, e: c }); };
     const INL = { b: "b", i: "i", u: "u", s: "s", hl: "h" }, LIN = { c: "c", ul: "ul", ol: "ol", title: "h" };
     function act(k) {
       const [s, e] = getSel();
@@ -1047,13 +1072,17 @@
       d.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); go(); } if (ev.key === "Escape") d.close(); });
     }
     bar.addEventListener("mousedown", e => { if (e.target.closest("button")) e.preventDefault(); });
-    bar.addEventListener("click", e => { const b = e.target.closest("button[data-f]"); if (b) act(b.dataset.k); });
-    el.addEventListener("compositionstart", () => composing = true);
+    bar.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.col) { palette(pal.hidden); return; }
+      palette(false);
+      if (b.dataset.c !== undefined) { const [s, en] = getSel(); apply(MD.setColor(t, s, en, b.dataset.c)); } else act(b.dataset.k); });
+    el.addEventListener("compositionstart", () => { composing = true; os = getSel()[0]; });
     el.addEventListener("compositionend", () => { composing = false; el.dispatchEvent(new Event("input")); });
     // frappe continue (pause < 0,8 s, sans retour à la ligne) = un seul pas de retour arrière, comme sur le téléphone
     let lastIn = 0;
     el.addEventListener("beforeinput", e => {
       if (composing) return;
+      os = getSel()[0];
       const now = Date.now(), typing = e.inputType === "insertText" || e.inputType === "deleteContentBackward" || e.inputType === "deleteContentForward";
       if (!(typing && now - lastIn < 800)) push(); else { redo = []; onHist(); }
       lastIn = typing ? now : 0;
@@ -1061,7 +1090,9 @@
     el.addEventListener("mouseup", () => lastIn = 0);
     el.addEventListener("input", () => {
       if (composing) return;
-      let [s, e] = getSel(); t = el.textContent;
+      let [s, e] = getSel(); const was = t; t = el.textContent; palette(false);
+      // signes cachés touchés par la frappe ou l'effacement (2.9.28)
+      if (s === e) { const x = MD.typed(was, t, os, s); if (x) { const f = MD.fix(x.t, x.s, x.e); t = f.t; s = f.s; e = f.e; } }
       if (t && t[0] !== t[0].toUpperCase()) t = cap(t);
       const r = MD.renumber(t, s, e); t = r.t; s = r.s; e = r.e;
       onNow = MD.active(t, s, e); draw(s, e); reveal();
@@ -1069,7 +1100,7 @@
     el.addEventListener("keydown", e => {
       const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
       if (e.key === "Enter" && !e.shiftKey && !composing) { e.preventDefault(); const [s, en] = getSel(); apply(MD.enter(t, s, en)); return; }
-      if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); const [s, en] = getSel(); apply({ t: t.slice(0, s) + "\n" + t.slice(en), s: s + 1, e: s + 1 }); return; }
+      if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); const [s, en] = getSel(); put(s, en, "\n"); return; }
       if (mod && !e.altKey && INL[k] && "biu".includes(k)) { e.preventDefault(); act(k); return; }
       // Tab / Maj+Tab : sous-puce / remonter (2.8.5)
       if (e.key === "Tab" && !mod && !e.altKey) { e.preventDefault(); act(e.shiftKey ? "out" : "in"); return; }
@@ -1080,12 +1111,12 @@
         e.preventDefault(); lastIn = 0; const [s, en] = getSel(), dir = e.key === "ArrowRight" ? 1 : -1;
         const p = s !== en ? (dir > 0 ? en : s) : MD.step(t, s, dir);
         const f = MD.tidy(t, p, p); if (f.t !== t) { t = f.t; draw(f.s, f.e); } else select(p, p);
-        onNow = MD.active(t, f.s, f.e); bar.querySelectorAll("button[data-f]").forEach(b => b.classList.toggle("on", !!onNow[b.dataset.k])); return;
+        onNow = MD.active(t, f.s, f.e); lit(); return;
       }
       if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); back(); return; }
       if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); fwd(); return; }
     });
-    el.addEventListener("paste", e => { e.preventDefault(); const x = (e.clipboardData || window.clipboardData).getData("text/plain").replace(/\r\n?/g, "\n"); const [s, en] = getSel(); apply({ t: t.slice(0, s) + x + t.slice(en), s: s + x.length, e: s + x.length }); });
+    el.addEventListener("paste", e => { e.preventDefault(); const x = (e.clipboardData || window.clipboardData).getData("text/plain").replace(/\r\n?/g, "\n"); const [s, en] = getSel(); put(s, en, x); });
     // un clic sur une case la coche ou la décoche
     el.addEventListener("mousedown", e => {
       const p = e.target.closest(".pre.ck"); if (!p) return;
@@ -1116,7 +1147,7 @@
     // mise en forme (2.7.9, option A) : ligne fixe sous le haut de la feuille ; le texte reste du Markdown léger
     const ed = noteEditor(d.querySelector("#txt"), st ? st.text : "", nq);
     d.querySelector(".dh").insertAdjacentElement("afterend", ed.bar);
-    // ↶ ↷ en haut de la note (2.7.12, choix de Pascal), grisés quand il n'y a rien à défaire / refaire
+    // ↶ ↷ en haut de la note (2.7.12, choix), grisés quand il n'y a rien à défaire / refaire
     ed.onHist((u, r) => { d.querySelector('[data-x="undo"]').disabled = !u; d.querySelector('[data-x="redo"]').disabled = !r; });
     // titre long : retour à la ligne, la zone grandit en hauteur (2.6.9) ; Entrée passe au texte
     const ti = d.querySelector("#nm"), grow = () => { ti.style.height = "auto"; ti.style.height = ti.scrollHeight + "px"; };
@@ -1139,9 +1170,9 @@
       if (b.dataset.x === "chat") { persist(); close(); chatDialog(st.id, null); }
       if (b.dataset.x === "onext" || b.dataset.x === "oprev") { hi = (hi + (b.dataset.x === "onext" ? 1 : -1) + nhits.length) % nhits.length; showHit(); }
       if (b.dataset.x === "oclear") { ui.nq = ""; b.closest(".occbar").remove(); ed.setQuery(""); render(); }
-      if (b.closest(".fbar")) later();
+      if (b.closest(".fwrap")) later();
     });
-    // 2.8.6 (Pascal) : comme la Description, plus de coche : enregistrement au fur et à mesure et à la fermeture
+    // 2.8.6 : comme la Description, plus de coche : enregistrement au fur et à mesure et à la fermeture
     let noteId = st ? st.id : null, saved = [st ? st.name : "", st ? st.text : ""], timer = 0;
     function persist() {
       clearTimeout(timer);
@@ -1248,8 +1279,8 @@
     const members = st.members.filter(m => m.active);
     const assignee = x.to || st.creator || S().ident.dev;
     let col = isNew ? null : LU.colOf(LU.colKey.item(st.id, x.id));
-    // 2.8.0 : enregistrement continu (plus de bouton Valider) ; la croix ferme, la corbeille jette (restaurable depuis la Poubelle)
-    // 2.8.7 (Pascal) : fiche homogène avec le téléphone : même ordre, cadres gris avec le nom sur le cadre, fond bleu très pâle
+    // 2.8.0 : enregistrement continu (plus de bouton Valider) ; la croix ferme, la corbeille jette (restaurable depuis la Corbeille)
+    // 2.8.7 : fiche homogène avec le téléphone : même ordre, cadres gris avec le nom sur le cadre, fond bleu très pâle
     const d = dialog(`<div class="dh"><h2>${isNew ? "Ajouter" : "Modifier"}</h2>${todo ? "" : `<button class="icon-del" data-x="scan" aria-label="Scanner un code-barres" title="Scanner un code-barres">${bcLogo(26)}</button>`}<button class="icon-del" data-x="del" aria-label="Supprimer" title="Supprimer">${ic("del", "#b42318", 24)}</button><button class="icon-del okg" data-x="cancel" aria-label="Fermer la fiche" title="Fermer">${ic("check", OKGREEN, 32)}</button></div>
       <label class="fld"><span class="flab">${st.isAction ? "Action" : todo ? "À faire" : "Produit"}</span><input type="text" id="nm" value="${esc(x.name)}" maxlength="120" autocomplete="off"></label>
       ${descField("brand", "Description", withoutOldPrices(x.brand))}
@@ -1267,7 +1298,7 @@
       `);
     d.classList.add("fiche");
     capInput(d.querySelector("#nm"));
-    // 2.8.5 (Pascal) : Description = aperçu mis en forme ; un clic l'ouvre en grand avec l'éditeur des notes
+    // 2.8.5 : Description = aperçu mis en forme ; un clic l'ouvre en grand avec l'éditeur des notes
     const showDesc = wireDesc(d, "brand", () => d.querySelector("#nm").value.trim() || "Description", v => { showSugg(v); persist(); });
     if (todo) capInput(d.querySelector("#req"));
     // propositions : un produit déjà utilisé remplit tous les champs
@@ -1276,7 +1307,7 @@
     const drawLast = () => {
       const box = d.querySelector("#lastp"); if (!box) return;
       const h = priceHistory(d.querySelector("#nm").value.trim()), last = h[h.length - 1];
-      // 2.8.2 (Pascal) : toujours présent, « Aucun prix » s'il n'y en a pas ; 2.8.3 : plus de + (ajout dans la courbe)
+      // 2.8.2 : toujours présent, « Aucun prix » s'il n'y en a pas ; 2.8.3 : plus de + (ajout dans la courbe)
       box.innerHTML = `<span class="flab">Derniers prix</span><button class="lastp ffield" data-x="prices"><span>${last ? `<b>${esc([money(last.cents), dayTxt(last.day), last.store].filter(Boolean).join(" · "))}</b>` : `<b class="nop">Aucun prix</b>`}</span>${h.length > 1 ? `<i>${h.length}</i>` : ""}${ic("chart", BLUE, 22)}</button>`;
     };
     drawLast();
@@ -1294,7 +1325,7 @@
       later();
     };
     /**
-     * 2.9.19 (Pascal) : code-barres scanné depuis la fiche (toujours validé) : nom, Description et catégorie sont remplacés ;
+     * 2.9.19 : code-barres scanné depuis la fiche (toujours validé) : nom, Description et catégorie sont remplacés ;
      * quantité, unité, photos et couleur restent. Code inconnu : rien ne change, il est seulement retenu avec le produit.
      */
     let forceCat = false, oldPrices = [];
@@ -1414,7 +1445,7 @@
           if (!isNew) { f.qty = x.qty; f.unit = x.unit; }
         } else {
           const q = parseFloat(String(d.querySelector("#qty").value).replace(",", "."));
-          // 2.9.19 (Pascal) : nouveau produit sans quantité : 1 pièce, même si Kg ou L était choisi
+          // 2.9.19 : nouveau produit sans quantité : 1 pièce, même si Kg ou L était choisi
           f.qty = q > 0 ? q : 1; f.unit = isNew && isNaN(q) ? "piece" : unit;
           const c = d.querySelector("#cat").value;
           if (c && (forceCat || c !== curCat)) setCategory(name, c);
@@ -1433,12 +1464,12 @@
     }
   }
 
-  // ------------------------------------------------------------ Poubelle : éléments jetés d'un type (2.8.0, comme ThrownPage)
+  // ------------------------------------------------------------ Corbeille : éléments jetés d'un type (2.8.0, comme ThrownPage)
   function thrownView(k) {
     const xs = thrown(k), by = new Map();
     xs.forEach(([l, g]) => { if (!by.has(l.id)) by.set(l.id, [l, []]); by.get(l.id)[1].push(g); });
     let h = `<header class="top"><h1>${THROWN[k]}</h1><span class="grow"></span>${xs.length ? `<button class="btn-line red" data-act="purgeall" data-v="${k}">${ic("delforever", "#b42318", 18)} Tout effacer</button>` : ""}<button class="icon-del" data-act="closetrash" aria-label="Fermer" title="Fermer">${ic("x", "#4a5370", 24)}</button></header>`;
-    if (!xs.length) h += `<div class="empty">Rien à la poubelle.</div>`;
+    if (!xs.length) h += `<div class="empty">Rien dans la corbeille.</div>`;
     for (const [l, gs] of by.values()) {
       h += `<div class="tlist">${esc(displayName(l))}</div>` + gs.map(g => `<div class="trow2"><span class="nm"><b>${esc(g.item.name)}</b><small>${k === "shop" ? "Supprimé le" : "Supprimée le"} ${dayTxtLocal(g.at)}${g.who ? " par " + esc(g.who) : ""}</small></span>
         <button class="icon-del" data-act="restoreitem" data-v="${l.id}" data-id="${g.item.id}" aria-label="Restaurer « ${esc(g.item.name)} »" title="Restaurer">${ic("undo", BLUE, 22)}</button>
@@ -1550,7 +1581,7 @@
     const xs = lists().filter(l => l.kindKey === k), n = xs.length, K = KINDS.find(x => x[0] === k), w = k === "note" ? "note" : "liste";
     const shared = xs.filter(isShared), alone = xs.filter(l => !isShared(l));
     const what = n > 1 ? `les ${n} ${w}s` : `la ${w}`;
-    const text = [`L’étiquette ${K[2]} reste.`, xs.map(displayName).join(", ") + (n > 1 ? " : à la poubelle, restaurables." : " : à la poubelle, restaurable.")].join("\n");
+    const text = [`L’étiquette ${K[2]} reste.`, xs.map(displayName).join(", ") + (n > 1 ? " : à la corbeille, restaurables." : " : à la corbeille, restaurable.")].join("\n");
     askChoice(`Supprimer ${what} ${K[2]} ?`, null, ["", text], "Supprimer " + what, () => { xs.forEach(l => trashList(l.id)); render(); });
   }
   function deleteGroup(g) {
@@ -1564,7 +1595,7 @@
       LU.setLay(l); return freed;
     };
     if (!n) return askChoice(`Supprimer le groupe « ${g} » ?`, null, ["", "Ce groupe est vide."], "Supprimer", () => { drop(); render(); });
-    const all = inside.map(displayName).join(", ") + (n > 1 ? " : à la poubelle, restaurables." : " : à la poubelle, restaurable.");
+    const all = inside.map(displayName).join(", ") + (n > 1 ? " : à la corbeille, restaurables." : " : à la corbeille, restaurable.");
     askChoice(`Supprimer le groupe « ${g} » ?`, ["Seulement le groupe", inside.map(displayName).join(", ") + (n > 1 ? " : restent, hors groupe." : " : reste, hors groupe.")],
       ["Le groupe et " + (n > 1 ? `ses ${n} ${w}s` : `sa ${w}`), all], "Supprimer", withAll => {
         if (withAll) { inside.forEach(l => trashList(l.id)); drop(); render(); } else { flashIds(drop()); render(); }
@@ -1840,11 +1871,11 @@
   function b64u(str) { const b = new TextEncoder().encode(str); let s = ""; b.forEach(x => s += String.fromCharCode(x)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
   function unb64u(f) { let s = f.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const bin = atob(s); return new TextDecoder().decode(Uint8Array.from(bin, ch => ch.charCodeAt(0))); }
   function cardsShareText(cs, withPay) {
-    const text = cs.map(c => `💳 Carte de fidélité ${c.store}` + (c.code ? `\nNuméro : ${c.code}\nCode-barres : ${c.format.replace(/_/g, "-")}` : "") + (withPay && c.pay ? `\nCode de paiement : ${c.pay}` : "")).join("\n\n");
+    const text = cs.map(c => `💳 Carte de fidélité ${c.store}` + (c.code ? `\nNuméro : ${c.code}\nCode-barres : ${c.format.replace(/_/g, "-")}` : "") + (withPay && c.pay ? `\nCode de paiement : ${c.pay}` : "")).join("\n\n").split("\n").map(tr).join("\n");
     const wc = cs.filter(c => c.code); if (!wc.length) return text;
     // aspect transmis avec la carte (2.7.2) : couleur, style de l'enseigne, site trouvé
     const a = wc.map(c => Object.assign({ s: c.store, n: c.code, f: c.format, c: Number(c.color) }, withPay && c.pay ? { p: c.pay } : {}, c.brand ? { b: 1 } : {}, c.dom ? { d: c.dom } : {}));
-    return text + "\n\n" + (wc.length > 1 ? "Ajouter ces cartes à ListUp : " : "Ajouter la carte à ListUp : ") + "https://bluewhiteflag.github.io/carte#" + b64u(JSON.stringify(a));
+    return text + "\n\n" + tr(wc.length > 1 ? "Ajouter ces cartes à ListUp : " : "Ajouter la carte à ListUp : ") + "https://bluewhiteflag.github.io/carte#" + b64u(JSON.stringify(a));
   }
   async function shareTextOut(t) {
     if (navigator.share) { try { await navigator.share({ title: "ListUp", text: t }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
@@ -2065,7 +2096,7 @@
   async function cardDetail(id) {
     const c = S().cards.list.find(x => x.id === id); if (!c) return;
     const ph = c.photo ? await LU.cardPhoto(c.id) : null;
-    // 2.7.10 (Pascal) : l'épingle directement sur la page de la carte
+    // 2.7.10 : l'épingle directement sur la page de la carte
     const pinB = () => { const on = cardRegular(c); return `<button class="icon-del" data-x="pin" aria-label="${on ? "Désépingler (descendre dans Autres)" : "Épingler dans Utilisées régulièrement"}" title="${on ? "Désépingler" : "Épingler"}">${ic(on ? "pin" : "pinoff", BLUE, 24)}</button>`; };
     const d = overlay(`<div class="dh"><h2>${esc(c.store || "Carte")}</h2>${pinB()}<button class="icon-del" data-x="x" aria-label="Fermer">${ic("x", "#4a5370", 24)}</button></div>
       ${barcodeHtml(c, false)}${c.code ? `<div class="cnum">${esc(pretty(c.code, c.format))}</div>` : ""}
@@ -2108,7 +2139,7 @@
     // 2.8.0 (comme ui/About.kt) : version sous « ListUp » ; 2.9.11 : Sauvegarde (09b-sauvegarde.js) ; 2.9.23 : « Pro » sous la version et pas de ligne Pro en version Pro, plus de partage ni de QR code
     const flag = l => l === "fr" ? `<svg viewBox="0 0 3 2" width="36" height="24"><rect width="1" height="2" fill="#0055A4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#EF4135"/></svg>`
       : `<svg viewBox="0 0 19 10" width="36" height="24">${[...Array(13)].map((_, i) => `<rect y="${i * 10 / 13}" width="19" height="${10 / 13 + 0.02}" fill="${i % 2 ? "#fff" : "#B22234"}"/>`).join("")}<rect width="7.6" height="${70 / 13}" fill="#3C3B6E"/>${[...Array(20)].map((_, k) => `<circle cx="${7.6 * ((k % 5) + .5) / 5}" cy="${(70 / 13) * (Math.floor(k / 5) + .5) / 4}" r=".28" fill="#fff"/>`).join("")}</svg>`;
-    // 2.9.9 (Pascal) : une ligne de tuiles ; types de listes, cartes, exemples et langue sont dans la fenêtre Options
+    // 2.9.9 : une ligne de tuiles ; types de listes, cartes, exemples et langue sont dans la fenêtre Options
     const tile = (x, icon, name, keep) => `<button class="on" data-x="${x}">${ic(icon, "#2A4BC8", 24)}<span${keep ? ' translate="no"' : ""}>${name}</span></button>`;
     const draw = () => `<button class="aclose" data-x="x" aria-label="Fermer">${ic("x", "#9aa3b5", 24)}</button>
       <div class="ahero${LU.isPro() ? " pro" : ""}" translate="no"><img src="logo-fond.jpg" alt=""><b>ListUp</b><span>${esc(LU.VERSION)}</span>${LU.isPro() ? "<i>Pro</i>" : ""}</div>
@@ -2145,9 +2176,9 @@
       const b = e.target.closest("[data-x]"); if (!b) return;
       if (b.dataset.x === "x") d.close();
       if (b.dataset.x === "pro") proView();
-      // 2.9.8 (Pascal) : Mes cartes s'ouvre par sa tuile (pas de tuile PC ici : elle sert à relier un PC depuis le téléphone)
+      // 2.9.8 : Mes cartes s'ouvre par sa tuile (pas de tuile PC ici : elle sert à relier un PC depuis le téléphone)
       if (b.dataset.x === "mycards") { d.close(); goPage("cards"); }
-      // 2.9.3 (Pascal) : la ligne Blue White Flag ouvre la page de l'éditeur (logo en grand, nom, contact), comme sur le téléphone
+      // 2.9.3 : la ligne Blue White Flag ouvre la page de l'éditeur (logo en grand, nom, contact), comme sur le téléphone
       if (b.dataset.x === "bwf") {
         const w = overlay(`<button class="aclose bwfx" data-y="x" aria-label="${tr("Fermer")}">${ic("x", "#9aa3b5", 24)}</button>
           <div class="bwfmid" translate="no"><img src="bwf-grand.png" alt="Blue White Flag"><div>Blue White Flag</div></div>
@@ -2157,7 +2188,7 @@
       }
       if (b.dataset.x === "options") options();
       if (b.dataset.x === "backup") backupView(() => { d.innerHTML = draw(); });
-      // 2.8.8 (Pascal) : tuile du prénom ; le changement part au téléphone, qui le diffuse dans les listes
+      // 2.8.8 : tuile du prénom ; le changement part au téléphone, qui le diffuse dans les listes
       if (b.dataset.x === "name") {
         const n = dialog(`<div class="dh"><h2>Votre nom</h2><button class="icon-del okg" data-x="ok" aria-label="Valider" title="Valider">${ic("check", OKGREEN, 32)}</button></div>
           <label class="fld"><span class="flab">Votre prénom</span><input type="text" id="nm" value="${esc((LU.S.ident && LU.S.ident.name) || "")}" maxlength="40"></label>
@@ -2214,10 +2245,11 @@
   // catégorie : menu ⋯ à droite du titre (2.7.4, remplace le clic droit) = sa couleur, prise par tous ses produits
   const catColor = c => colorDialog(`Couleur · ${c}`, LU.colOf(LU.colKey.cat(c)), k => { LU.setCol(LU.colKey.cat(c), k); render(); });
   // étiquette Notes : sa couleur ne colore que l'étiquette (2.7.4)
-  const sectionColor = k => { const K = KINDS.find(x => x[0] === k); colorDialog(`Couleur · ${K ? K[2] : k}`, LU.colOf(LU.colKey.section(k)), c => {
+  const sectionColor = k => { const K = KINDS.find(x => x[0] === k); colorDialog(`Couleur · ${K ? K[2] : k === "trash" ? "Corbeille" : k}`, LU.colOf(LU.colKey.section(k)), c => {
     if (k !== "note") Object.values(S().lists).forEach(L => { const ls = LU.state(L); if (ls.kindKey === k) LU.setCol(LU.colKey.list(ls.id), null); });
     LU.setCol(LU.colKey.section(k), c); render();
   }); };
+  const emptyTrashAsk = () => askConfirm("Vider la corbeille ?", "Tout ce qu’elle contient sera effacé définitivement.", "Vider", () => { emptyTrash(); ui.trash = null; render(); });
   // 2.7.7 : étiquette d'une section de Listes : menu ⋯ (Couleur, Supprimer ses listes) à la place du clic droit
   app.addEventListener("click", async e => {
     const el = e.target.closest("[data-act]"); if (!el) return;
@@ -2265,7 +2297,7 @@
           } },
           { label: "Supprimer", red: true, run: () => {
             const shared = ls.members.filter(m => m.active).length > 1;
-            askConfirm(`Mettre la note « ${displayName(ls)} » à la poubelle ?`, "Elle reste restaurable depuis la Poubelle, tout en bas de la colonne.", "Supprimer", () => { trashList(id); render(); });
+            askConfirm(`Mettre la note « ${displayName(ls)} » à la corbeille ?`, "Elle reste restaurable depuis la Corbeille, tout en bas de la colonne.", "Supprimer", () => { trashList(id); render(); });
           } },
         ]);
         break;
@@ -2286,7 +2318,7 @@
           ...(g ? [{ label: `Sortir de « ${g} »`, run: () => { setGroup(id, null); flashIds([id]); render(); } }] : []),
           { label: "Supprimer", red: true, run: () => {
             const shared = ls.members.filter(m => m.active).length > 1;
-            askConfirm(`Mettre « ${displayName(ls)} » à la poubelle ?`, "Elle reste restaurable depuis la Poubelle, tout en bas de la colonne.", "Supprimer", () => { trashList(id); render(); });
+            askConfirm(`Mettre « ${displayName(ls)} » à la corbeille ?`, "Elle reste restaurable depuis la Corbeille, tout en bas de la colonne.", "Supprimer", () => { trashList(id); render(); });
           } },
         ]);
         break;
@@ -2298,7 +2330,12 @@
       case "closetrash": ui.trash = null; render(); break;
       case "untrash": untrashList(id); render(); break;
       case "purgelist": { const l = allLists().find(x => x.id === id); if (l) askConfirm(`Effacer « ${displayName(l)} » définitivement ?`, isShared(l) ? "Vous vous désinscrivez ; les autres participants la gardent." : "", "Effacer", () => { purgeList(id); render(); }); break; }
-      case "emptytrash": askConfirm("Vider la poubelle ?", "Tout ce qu’elle contient sera effacé définitivement.", "Vider", () => { emptyTrash(); ui.trash = null; render(); }); break;
+      case "fold-trash": ui.trashOpen = !ui.trashOpen; render(); break;
+      case "trashmenu": {
+        e.stopPropagation();
+        menu(el, [{ label: "Couleur", dot: true, run: () => sectionColor("trash") }].concat(trashCount() ? [{ label: "Vider la corbeille", red: true, run: emptyTrashAsk }] : []));
+        break;
+      }
       case "restoreitem": { const g = thrown(ui.trash).find(([l, g]) => l.id === v && g.item.id === id); if (g) restoreItem(v, g[1]); render(); break; }
       case "purgeitem": { const g = thrown(ui.trash).find(([l, g]) => l.id === v && g.item.id === id); if (g) askConfirm(`Effacer « ${g[1].item.name} » définitivement ?`, "", "Effacer", () => { purgeItems([v + ":" + id]); render(); }); break; }
       case "purgeall": { const xs = thrown(v); askConfirm(`Effacer les ${xs.length} éléments définitivement ?`, "", "Effacer", () => { purgeItems(xs.map(([l, g]) => l.id + ":" + g.item.id)); render(); }); break; }
@@ -2370,7 +2407,7 @@
       case "pick": document.getElementById("file").click(); break;
       case "receipt": case "rematch": {
         if (ui.reading) break;
-        // 2.7.5 (Pascal) : toujours le choix parmi les photos et les PDF de la liste ; 2.7.8 : tickets déjà rapprochés pour « Rééditer »
+        // 2.7.5 : toujours le choix parmi les photos et les PDF de la liste ; 2.7.8 : tickets déjà rapprochés pour « Rééditer »
         const again = act === "rematch";
         const ims = st.tickets.filter(t => (isImg(t) || isPdf(t)) && (!again || st.matches[t.id])).reverse();
         if (again && ims.length === 1) { readReceipt(st, ims[0]); break; }
@@ -2893,7 +2930,7 @@
     if (!dragging) return;
     if (dragging.list || dragging.grp) {
       const t = e.target.closest(dragging.list ? "[data-list],.gh,.sec" : ".grp"); if (!t) return;
-      // 2.7.9 (Pascal) : une liste reste dans sa section (pas de dépôt dans une autre section)
+      // 2.7.9 : une liste reste dans sa section (pas de dépôt dans une autre section)
       if (dragging.list && dropKind(t) !== kindOfList(dragging.list)) { document.querySelectorAll(".drag-over").forEach(x => x.classList.remove("drag-over")); return; }
       e.preventDefault();
       document.querySelectorAll(".drag-over").forEach(x => x.classList.remove("drag-over"));

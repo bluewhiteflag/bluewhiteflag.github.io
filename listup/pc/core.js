@@ -17,7 +17,7 @@
  */
 (function (G) {
   "use strict";
-  const VERSION = "2.9.23";
+  const VERSION = "2.9.28";
   const RELAYS = ["wss://relay.primal.net", "wss://relay.damus.io", "wss://offchain.pub", "wss://relay.snort.social", "wss://relay.nostr.net"];
   const KIND = 25050;
   const PIECE = 16000, CHUNK_OPS = 50;
@@ -180,7 +180,7 @@
     let name = "Liste", kind = "shop", creator = "", store = "", text = "", createdAt = 0, createdBy = "", pro = false;
     const edits = {}; // note : dernier changement du titre ou du texte, par appareil (gras « pas encore lue »)
     const products = {};
-    const goneAt = new Map(), prices = new Map(); // 2.8.1 : poubelle et derniers prix
+    const goneAt = new Map(), prices = new Map(); // 2.8.1 : corbeille et derniers prix
     const items = new Map(), deleted = new Set(), removed = new Map(), members = new Map(), questions = new Map(), tickets = new Map(), goneT = new Set(), vers = {}, matches = {};
     for (const op of opsSorted(L.ops)) {
       if (op.ver) vers[op.dev] = op.ver;
@@ -756,7 +756,7 @@
     if (what === "list") return proCount(arg) < PRO.LISTS ? null : "lists:" + arg;
     const L = S.lists[arg]; if (!L) return null;
     const st = state(L); if (listPro(st)) return null;
-    // listes d'exemple : jamais limitées en articles (Pascal 19/12)
+    // listes d'exemple : jamais limitées en articles
     if (what === "item") return st.kindKey !== "shop" || ((S.lay || {}).ex || {})[st.id] || st.items.length < PRO.ITEMS ? null : "items";
     if (what === "invite") return st.members.filter(m => m.active).length < PRO.PEOPLE ? null : "people";
     return null;
