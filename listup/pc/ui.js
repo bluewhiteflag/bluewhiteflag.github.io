@@ -476,14 +476,16 @@
     // 2.7.11 : Mes cartes et Messagerie sont des pages de l'écran principal (2.9.8 : Messagerie en haut de la colonne, Mes cartes par sa tuile de Paramètres), plus des fenêtres
     if (ui.page === "cards" && !cardsOn()) ui.page = "lists";
     const page = ui.page || "lists";
+    const as0 = app.querySelector("aside"), asY = as0 ? as0.scrollTop : 0;
     app.innerHTML = `<div class="shell">${sidebar(ls, st)}<main>${page === "cards" ? `<div id="wallet" class="wpage"></div>` : page === "msg" ? msgPage(ls) : ui.trash ? thrownView(ui.trash)
-      : ui.notes ? notesView(ls) : st ? mainView(st) : `<div class="empty">Aucune liste. Créez-en une avec « + Nouvelle liste », ou attendez celles du téléphone.</div>`}</main></div>`;
+      : ui.notes ? notesView(ls) : st ? mainView(st) : `<div class="empty">Aucune liste. Créez-en une avec le bouton +, ou attendez celles du téléphone.</div>`}</main></div>`;
     if (page === "cards") drawWallet();
     if (page === "msg") app.querySelectorAll(".mform input").forEach(capInput);
     if (keep) { const q = document.getElementById(keepId); if (q) { q.value = keep[2]; q.focus(); q.setSelectionRange(keep[0], keep[1]); } }
     // 2.7.4 : le haut de la page (jusqu'à « + Ajouter ») reste fixe sous la barre du titre
     const hd = app.querySelector("main header.top"); if (hd) app.querySelector("main").style.setProperty("--hh", hd.offsetHeight + "px");
     window.scrollTo(0, y);
+    const as1 = app.querySelector("aside"); if (as1) as1.scrollTop = asY;
     if (st) loadThumbs(st);
   }
   function renderLink() {
@@ -498,17 +500,28 @@
     </div></div>`;
   }
 
+  /** Messagerie de toutes les listes : toujours tout à droite en haut, écran Listes, listes et notes (2.9.29). */
+  const msgsBtn = (ls, on, tint = "#5b6276") => {
+    const n = ls.reduce((a, l) => a + LU.unread(l).length, 0);
+    return `<button class="icon-btn msgbtn ${on ? "on" : ""}" data-act="page" data-v="msg" title="Messagerie de toutes les listes" aria-label="Messagerie de toutes les listes"><span>${ic("msg", on ? BLUE : tint, 24)}</span>${n ? `<i class="badge">${n}</i>` : ""}</button>`;
+  };
+  /** 2.9.29 : étiquette de catégorie comme celle de la Corbeille : un clic l'ouvre ou la replie sur place. */
+  const foldSec = (act, k, icon, title, n, open, menu) => `<div class="sec foldsec"${k ? ` data-sec="${k}"` : ""}><span class="gt" data-act="${act}" data-v="${k}" role="button" tabindex="0" aria-expanded="${open}" aria-label="${open ? "Replier" : "Déplier"} ${tr(title)}">${ic(icon, BLUE, 18)}<b>${tr(title).toUpperCase()} · ${n}</b>${ic(open ? "down" : "right", BLUE, 20)}</span>${menu}</div>`;
+  const secMenu = k => `<button class="more secmore" data-act="secmenu" data-v="${k}" aria-label="Gérer la section">${ic("moreh", BLUE, 22)}</button>`;
+  /** Catégories dépliées ; à l'ouverture, seulement celle choisie. */
+  const openKinds = () => ui.kinds || (ui.kinds = [firstKind()]);
+  const newLabel = k => ({ note: "Nouvelle note", todo: "Nouvelle To do list", action: "Nouvelle Action liste" })[k] || "Nouvelle Shopping list";
+  /** Barre du bas de l'écran Listes (2.9.29, choix 5 A) : les types, puis + qui crée une liste du type choisi. */
+  const listsBar = (fk, kinds) => `<div class="lbar">${kinds.map(([k, i, l]) => `<button class="lb ${fk === k ? "on" : ""}" data-act="order" data-v="${k}" title="${l} en premier" aria-label="${l} en premier">${ic(i, fk === k ? BLUE : "#5b6276", 22)}</button>`).join("")}
+      <button class="plus" data-act="${fk === "note" ? "newnote" : "newlist"}" title="${newLabel(fk)}" aria-label="${newLabel(fk)}">+</button></div>`;
+
   function sidebar(ls, st) {
-    const unreadAll = ls.reduce((a, l) => a + LU.unread(l).length, 0);
     const fk = firstKind(), kinds = KINDS.filter(k => kindOn(k[0])), order = [fk, ...kinds.map(k => k[0]).filter(k => k !== fk)];
     const L = lay(), all = arranged(ls), pg = ui.page || "lists";
     // haut comme l'écran Listes du téléphone : logo (2.9.12 ; il ramène à la page Listes), ListUp, Messagerie et Paramètres à droite (2.9.8)
     let html = `<aside>
       <div class="head">${pg === "lists" ? `<img src="logo.png" alt="">` : `<button class="logo-btn" data-act="page" data-v="lists" title="Accueil" aria-label="Accueil"><img src="logo.png" alt=""></button>`}<b>ListUp</b>
-        <button class="icon-btn msgbtn ${pg === "msg" ? "on" : ""}" data-act="page" data-v="msg" title="Messagerie de toutes les listes" aria-label="Messagerie de toutes les listes"><span>${ic("msg", pg === "msg" ? BLUE : "#5b6276", 24)}</span>${unreadAll ? `<i class="badge">${unreadAll}</i>` : ""}</button><button class="icon-btn setbtn" data-act="about" title="Paramètres" aria-label="Paramètres">${ic("tune", "#5b6276", 24)}</button></div>
-      ${fk === "note" ? `<button class="btn-grad tall" data-act="newnote">+ Note</button>` : `<button class="btn-grad tall" data-act="newlist">+ ${{ todo: "To do list", action: "Action list" }[fk] || "Shopping list"}</button>`}
-      ${kinds.length > 1 ? `<div style="display:flex;gap:8px"><div class="seg">
-        ${kinds.map(([k, i, l]) => `<button class="${fk === k ? "on" : ""}" data-act="order" data-v="${k}" title="${l} en premier" aria-label="${l} en premier">${ic(i, fk === k ? "#fff" : BLUE, 20)}</button>`).join("")}</div></div>` : ""}`;
+        <button class="icon-btn setbtn" data-act="about" title="Paramètres" aria-label="Paramètres">${ic("tune", "#5b6276", 24)}</button>${msgsBtn(ls, pg === "msg")}</div>`;
     const lrow = l => {
       const n = LU.unread(l).length, logo = !l.isTodo && findStore(l.store);
       return `<div class="lrow ${st && l.id === st.id ? "on" : ""} ${flash.has(l.id) ? "flash" : ""}" draggable="true" data-list="${l.id}" data-act="open" data-id="${l.id}"${tintSt(listTint(l))}>
@@ -517,41 +530,38 @@
         ${n ? `<span class="dot" title="${n} message(s) non lu(s)"></span>` : ""}
         <button class="more" data-act="listmenu" data-id="${l.id}" aria-label="Gérer ${esc(displayName(l))}">${ic("more", "#5d6680", 20)}</button></div>`;
     };
-    // note : une ligne fine (titre en gras tant qu'elle n'est pas lue), un clic ouvre sa fiche
-    const nrow = l => `<div class="lrow nline ${LU.noteUnread(l) ? "u" : ""} ${flash.has(l.id) ? "flash" : ""}" draggable="true" data-list="${l.id}" data-act="opennote" data-id="${l.id}"${tintSt(listTint(l))}>
-        <span class="nm">${esc(displayName(l) || "Sans titre")}</span>
-        <button class="more" data-act="notemenu" data-id="${l.id}" aria-label="Gérer ${esc(displayName(l))}">${ic("more", "#5d6680", 20)}</button></div>`;
     for (const kind of order) {
       const of = all.filter(l => l.kindKey === kind);
-      const K = KINDS.find(k => k[0] === kind);
+      const K = KINDS.find(k => k[0] === kind), open = openKinds().includes(kind);
       // 2.6.6 : la section Notes n'est qu'une ligne « Notes : N » ; un clic ouvre la page Notes au centre
       if (kind === "note") {
         if (!of.length && fk !== "note") continue;
+        html += foldSec("fold-kind", kind, K[1], K[2], of.length, open, secMenu(kind));
+        if (!open) continue;
         const u = of.filter(l => LU.noteUnread(l)).length;
         // 2.7.4 : étiquette Notes présentée comme les listes (icône alignée), menu ⋮ Couleur ; sa couleur ne colore qu'elle
-        html += `<div class="sec" data-sec="note">${ic(K[1], BLUE, 18)}${tr(K[2]).toUpperCase()}<span class="grow"></span><button class="more secmore" data-act="secmenu" data-v="note" aria-label="Gérer la section">${ic("moreh", BLUE, 22)}</button></div>
-          <div class="lrow ${ui.notes ? "on" : ""}" data-act="notes" role="button" tabindex="0" title="Voir toutes les notes"${tintSt(LU.colOf(LU.colKey.section("note")))}><span class="lic">${ic("note", BLUE, 20)}</span>
+        html += `<div class="lrow ${ui.notes ? "on" : ""}" data-act="notes" role="button" tabindex="0" title="Voir toutes les notes"${tintSt(LU.colOf(LU.colKey.section("note")))}><span class="lic">${ic("note", BLUE, 20)}</span>
           <span class="nm"><b>Notes</b><small${u ? ' style="color:#d93025;font-weight:600"' : ""}>${of.length} note${of.length > 1 ? "s" : ""}${u ? ` · ${u} à lire` : ""}</small></span>
           <button class="more" data-act="notesmenu" aria-label="Gérer l’étiquette Notes">${ic("more", "#5d6680", 20)}</button></div>`;
         continue;
       }
-      if (!of.length) continue;
-      const isN = kind === "note", lrowK = isN ? nrow : lrow;
-      html += isN ? `<div class="sec seclink ${ui.notes ? "on" : ""}" data-act="notes" data-sec="note" title="Voir toutes les notes">${ic(K[1], BLUE, 18)}${K[2].toUpperCase()}<span class="grow"></span>${of.filter(l => LU.noteUnread(l)).length ? `<small>${of.filter(l => LU.noteUnread(l)).length} à lire</small>` : ""}</div>`
-        : `<div class="sec" data-sec="${kind}">${ic(K[1], BLUE, 18)}${tr(K[2]).toUpperCase()}<span class="grow"></span><button class="more secmore" data-act="secmenu" data-v="${kind}" aria-label="Gérer la section">${ic("moreh", BLUE, 22)}</button></div>`;
-      html += of.filter(l => !groupOf(l.id)).map(lrowK).join("");
+      if (!of.length && kind !== fk) continue;
+      html += foldSec("fold-kind", kind, K[1], K[2], of.length, open, secMenu(kind));
+      if (!open) continue;
+      if (!of.length) html += `<div class="tempty">Aucune liste.</div>`;
+      html += of.filter(l => !groupOf(l.id)).map(lrow).join("");
       for (const g of L.groups.filter(g => of.some(l => groupOf(l.id) === g))) {
         const inside = of.filter(l => groupOf(l.id) === g), shut = L.closed.includes(g);
         html += `<div class="grp" data-grp="${esc(g)}"><div class="gh" draggable="true" data-grpdrag="${esc(g)}"><span class="gt" data-act="fold-grp" data-v="${esc(g)}">${ic("folder", BLUE, 18)}<b>${esc(g)} · ${inside.length}</b>${ic(shut ? "right" : "down", BLUE, 20)}</span>
           <button class="more" data-act="grpmenu" data-v="${esc(g)}" aria-label="Gérer le groupe ${esc(g)}">${ic("moreh", BLUE, 22)}</button></div>
-          ${shut ? "" : `<div class="gin">${inside.map(lrowK).join("")}</div>`}</div>`;
+          ${shut ? "" : `<div class="gin">${inside.map(lrow).join("")}</div>`}</div>`;
       }
     }
     // 2.8.0 : la Corbeille, 5e type, toujours tout en bas (pas de bouton de tri pour la remonter) ;
     // 2.9.28 : repliée par défaut, même étiquette et même menu ⋯ que les autres types
     const tl = trashedLists(), th = ["shop", "todo", "action"].filter(kindOn).map(k => [k, thrown(k).length]).filter(x => x[1]);
     const tn = trashCount(), tOpen = !!ui.trashOpen, tst = tintSt(LU.colOf(LU.colKey.section("trash")));
-    html += `<div class="sec trashsec"><span class="gt" data-act="fold-trash" role="button" tabindex="0" aria-expanded="${tOpen}" aria-label="${tOpen ? "Replier la corbeille" : "Déplier la corbeille"}">${ic("del", BLUE, 18)}<b>${tr("Corbeille").toUpperCase()} · ${tn}</b>${ic(tOpen ? "down" : "right", BLUE, 20)}</span><button class="more secmore" data-act="trashmenu" aria-label="Gérer la section Corbeille">${ic("moreh", BLUE, 22)}</button></div>`;
+    html += foldSec("fold-trash", "", "del", "Corbeille", tn, tOpen, `<button class="more secmore" data-act="trashmenu" aria-label="Gérer la section Corbeille">${ic("moreh", BLUE, 22)}</button>`);
     if (tOpen) {
       html += th.map(([k, n]) => `<div class="lrow trow ${ui.trash === k ? "on" : ""}" data-act="thrown" data-v="${k}" role="button" tabindex="0"${tst}><span class="lic">${ic(KINDS.find(x => x[0] === k)[1], "#7a839a", 20)}</span><span class="nm"><b>${THROWN[k]}</b></span><span class="tn">${n}</span></div>`).join("");
       html += tl.map(l => `<div class="lrow trow"${tst}><span class="lic">${ic(KINDS.find(k => k[0] === l.kindKey)[1], "#7a839a", 20)}</span><span class="nm"><span class="tl">${esc(displayName(l))}</span></span>
@@ -559,7 +569,7 @@
       if (!tn) html += `<div class="tempty">La corbeille est vide.</div>`;
     }
     html += `<div class="foot"><span>PC relié au téléphone de ${esc(S().ident.name)}</span><button data-act="unlink">Délier ce PC</button></div>`;
-    html += `</aside>`;
+    html += listsBar(fk, kinds) + `</aside>`;
     return html;
   }
   // ---------- couleurs (2.6.8) : bord foncé + intérieur pâle, propres au téléphone et à ses PC, jamais transmises
@@ -604,9 +614,11 @@
   // To do / Action liste (2.6.2, option B) : compteur tout en haut à droite, chiffre au-dessus du mot ; messagerie encore plus à droite
   const topCounter = (n, word) => `<span class="topcount"><b>${n}</b><small>${word}</small></span>`;
 
+  const chatBtn = st => `<button class="icon-btn" data-act="chat" aria-label="Messages de la liste">${ic("msg", BLUE)}${LU.unread(st).length ? `<span class="badge">${LU.unread(st).length}</span>` : ""}</button>`;
+
   function mainView(st) {
     // note : seulement son partage ici (la note elle-même s'ouvre en fiche)
-    if (st.isNote) return `<header class="top"><div class="t"><b>${esc(displayName(st))}</b><small>Partager la note</small></div><span class="grow"></span><button class="btn-line" data-act="notes">Retour aux notes</button></header>` + shareView(st);
+    if (st.isNote) return `<header class="top"><div class="t"><b>${esc(displayName(st))}</b><small>Partager la note</small></div><span class="grow"></span><button class="btn-line" data-act="notes">Retour aux notes</button>${isShared(st) ? chatBtn(st) : msgsBtn(lists(), false, BLUE)}</header>` + shareView(st);
     const todo = st.isTodo;
     // To do / Action liste : pas d'onglet Reportés (reporter = changer date et priorité), les anciens reportés restent à faire
     if (todo && ui.tab === "later") ui.tab = "shop";
@@ -616,7 +628,7 @@
       ${cs.length ? `<button class="icon-btn cardbtn ${lightC(cs[0].color) ? "lightc" : ""}" style="background:${cardColor(cs[0])}" data-act="showcard" aria-label="Carte ${esc(st.store)}">${ic("card", lightC(cs[0].color) ? "#1b1f2a" : "#fff")}</button>` : ""}
       <nav class="tabs">${TABS.filter(([k]) => !(todo && k === "later")).map(([k]) => `<button class="${ui.tab === k ? "on" : ""}" data-act="tab" data-v="${k}" title="${tabLabel(k, todo)}" aria-label="${tabLabel(k, todo)}">${ic(k, ui.tab === k ? BLUE : "#5b6276")}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}</button>`).join("")}</nav>
       ${todo && (ui.tab === "shop" || ui.tab === "cart") ? topCounter(counts[ui.tab], ui.tab === "shop" ? "à faire" : counts.cart > 1 ? "faits" : "fait") : ""}
-      ${isShared(st) ? `<button class="icon-btn" data-act="chat" aria-label="Messages de la liste">${ic("msg", BLUE)}${LU.unread(st).length ? `<span class="badge">${LU.unread(st).length}</span>` : ""}</button>` : ""}</header>`;
+      ${isShared(st) ? chatBtn(st) : msgsBtn(lists(), false, BLUE)}</header>`;
     if (ui.tab === "share") return html + shareView(st);
     if (ui.tab === "docs") return html + docsView(st);
     const status = ui.tab === "shop" ? "todo" : ui.tab;
@@ -911,35 +923,34 @@
   function notesBody(ls) {
     const q = (ui.nq || "").trim(), L = lay();
     const all = arranged(ls).filter(l => l.isNote);
-    // tri (2.6.7, choix A) : mon ordre, non lues en tête, lues en tête
-    const srt = a => ui.nsort === "unread" ? [...a].sort((x, y) => LU.noteUnread(y) - LU.noteUnread(x)) : ui.nsort === "read" ? [...a].sort((x, y) => LU.noteUnread(x) - LU.noteUnread(y)) : a;
-    const of = srt(all.filter(l => noteHit(l, q)));
+    const of = all.filter(l => noteHit(l, q));
     // occurrences dans l'ordre affiché : sans groupe d'abord, puis les groupes
     const shown = [...of.filter(l => !groupOf(l.id)), ...L.groups.flatMap(g => of.filter(l => groupOf(l.id) === g))];
     const occs = q ? shown.flatMap(l => occurrences(l, q)) : [];
     ui.occN = occs.length; ui.occ = occs.length ? Math.min(ui.occ || 0, occs.length - 1) : 0;
     const cur = occs[ui.occ];
     const inN = new Set(occs.map(o => o.note)).size;
-    let html = occs.length ? `<div class="occbar"><span><b>${ui.occ + 1}</b> / ${occs.length} · dans ${inN} note${inN > 1 ? "s" : ""}</span><button data-act="occ" data-v="-1" aria-label="Occurrence précédente" title="Précédente (Maj + Entrée)">${ic("up", BLUE, 22)}</button><button data-act="occ" data-v="1" aria-label="Occurrence suivante" title="Suivante (Entrée)">${ic("down", BLUE, 22)}</button></div>`
-      : q ? `<div class="found">Aucune note ne contient « ${esc(q)} »</div>` : "";
+    // 2.9.29 : la barre des occurrences est en bas, juste au-dessus de la recherche
+    ui.occHtml = occs.length ? `<div class="occbar"><span><b>${ui.occ + 1}</b> / ${occs.length} · dans ${inN} note${inN > 1 ? "s" : ""}</span><button data-act="occ" data-v="-1" aria-label="Occurrence précédente" title="Précédente (Maj + Entrée)">${ic("up", BLUE, 22)}</button><button data-act="occ" data-v="1" aria-label="Occurrence suivante" title="Suivante (Entrée)">${ic("down", BLUE, 22)}</button></div>` : "";
+    let html = q && !occs.length ? `<div class="found">Aucune note ne contient « ${esc(q)} »</div>` : "";
     const grid = a => a.length ? `<div class="ngrid ${ui.noteCards ? "" : "thin"}">${a.map(l => noteCard(l, q, cur && cur.note === l.id ? cur : null)).join("")}</div>` : "";
     html += grid(of.filter(l => !groupOf(l.id)));
     for (const g of L.groups.filter(g => of.some(l => groupOf(l.id) === g))) {
-      const inside = of.filter(l => groupOf(l.id) === g), shut = !q && (ui.nsort || "mine") === "mine" && L.closed.includes(g), nu = inside.filter(l => LU.noteUnread(l)).length;
+      const inside = of.filter(l => groupOf(l.id) === g), shut = !q && L.closed.includes(g), nu = inside.filter(l => LU.noteUnread(l)).length;
       html += `<div class="grp" data-grp="${esc(g)}"><div class="gh" draggable="true" data-grpdrag="${esc(g)}"><span class="gt" data-act="fold-grp" data-v="${esc(g)}">${ic("folder", BLUE, 18)}<b>${esc(g)} · ${inside.length}${nu ? ` <span class="red">· ${nu} à lire</span>` : ""}</b>${ic(shut ? "right" : "down", BLUE, 20)}</span>
         <button class="more" data-act="grpmenu" data-v="${esc(g)}" aria-label="Gérer le groupe ${esc(g)}">${ic("moreh", BLUE, 22)}</button></div>${shut ? "" : `<div class="gin">${grid(inside)}</div>`}</div>`;
     }
-    if (!of.length) html += `<div class="empty">${q ? "Aucune note ne contient ce texte." : "Aucune note. « + Ajouter » pour en créer une."}</div>`;
+    if (!of.length && !q) html += `<div class="empty">Aucune note. Touchez + pour en créer une.</div>`;
     return html;
   }
   function notesView(ls) {
     const n = ls.filter(l => l.isNote && LU.noteUnread(l)).length;
-    return `<header class="top"><div class="t"><b>Notes</b><small>Toutes les notes</small></div><span class="grow"></span>${topCounter(n, "à lire")}</header>
-      <div class="nbar"><label class="nsearch">${ic("search", BLUE, 22)}<input id="nq" type="search" placeholder="Chercher" value="${esc(ui.nq || "")}" autocomplete="off">${ui.nq ? `<button class="icon-del" data-act="nqclear" aria-label="Effacer la recherche">${ic("x", "#4a5370", 22)}</button>` : ""}</label>
-        <div class="seg nview">${[["cards", "vcards", "Notes en cartes"], ["lines", "vlines", "Titres seuls"]].map(([k, i, t]) => `<button class="${(k === "cards") === !!ui.noteCards ? "on" : ""}" data-act="noteview" data-v="${k}" title="${t}" aria-label="${t}">${ic(i, (k === "cards") === !!ui.noteCards ? "#fff" : BLUE, 22)}</button>`).join("")}</div>
-        <div class="nsorts">${[["mine", "Mon ordre"], ["unread", "Non lues"], ["read", "Lues"]].map(([k, t]) => `<button class="${(ui.nsort || "mine") === k ? "on" : ""}" data-act="nsort" data-v="${k}">${t}</button>`).join("")}</div>
-        <span class="grow"></span><button class="btn-grad" data-act="newnote">+ Ajouter</button></div>
-      <div id="notesbody">${notesBody(ls)}</div>`;
+    const body = notesBody(ls);
+    // 2.9.29 : plus de tris ; recherche, choix de vue et + dans une barre en bas
+    return `<header class="top"><div class="t"><b>Notes</b><small>Toutes les notes</small></div><span class="grow"></span>${topCounter(n, "à lire")}${msgsBtn(ls, false, BLUE)}</header>
+      <div id="notesbody">${body}</div>
+      <div class="nfoot"><div id="occ">${ui.occHtml}</div><div class="lbar"><label class="nsearch">${ic("search", BLUE, 22)}<input id="nq" type="search" placeholder="Chercher" value="${esc(ui.nq || "")}" autocomplete="off">${ui.nq ? `<button class="icon-del" data-act="nqclear" aria-label="Effacer la recherche">${ic("x", "#4a5370", 22)}</button>` : ""}</label>
+        <div class="seg nview">${[["cards", "vcards", "Notes en cartes"], ["lines", "vlines", "Titres seuls"]].map(([k, i, t]) => `<button class="${(k === "cards") === !!ui.noteCards ? "on" : ""}" data-act="noteview" data-v="${k}" title="${t}" aria-label="${t}">${ic(i, (k === "cards") === !!ui.noteCards ? "#fff" : BLUE, 22)}</button>`).join("")}</div><button class="plus" data-act="newnote" title="Nouvelle note" aria-label="Nouvelle note">+</button></div></div>`;
   }
   /**
    * Champ Description (2.8.5) : aperçu mis en forme comme les notes, un clic l'ouvre en grand dans l'éditeur des notes ;
@@ -1040,8 +1051,12 @@
     bar.innerHTML = `<div class="fbar">` + BTN.map(b => b && b[0] === "col" ? `<button type="button" data-col="1" title="Couleur du texte" aria-label="Couleur du texte" aria-haspopup="true"><span class="fdot"></span></button>` : b ? `<button type="button" data-f="1" data-k="${b[0]}" title="${b[2]}" aria-label="${b[2]}">${ic(b[1], BLUE, 20)}</button>` : `<i class="sep"></i>`).join("") + `<span class="kb">Ctrl+B · Ctrl+I · Ctrl+U</span></div>
       <div class="fpal" role="group" aria-label="Couleur du texte" hidden>${["", ...Object.keys(MD.COLORS)].map((c, i) => `<button type="button" data-c="${c}" title="${CNAMES[i]}" aria-label="${CNAMES[i]}"><span style="background:${MD.COLORS[c] || "#1b1f2a"}"></span></button>`).join("")}</div>`;
     const pal = bar.querySelector(".fpal"), dotB = bar.querySelector("[data-col]");
+    // 2.9.29 : la rangée des couleurs se referme après 3 s sans action, sauf souris dessus
+    let palT = 0;
+    const palWait = () => { clearTimeout(palT); if (!pal.hidden) palT = setTimeout(() => { if (pal.matches(":hover")) palWait(); else palette(false); }, 3000); };
+    pal.addEventListener("mouseleave", palWait);
     function palette(show) {
-      pal.hidden = !show; dotB.classList.toggle("on", show); if (!show) return;
+      pal.hidden = !show; dotB.classList.toggle("on", show); palWait(); if (!show) return;
       pal.style.left = Math.max(4, dotB.offsetLeft - bar.firstElementChild.scrollLeft - 6) + "px";
       pal.querySelectorAll("button").forEach(b => b.classList.toggle("now", b.dataset.c === colNow()));
     }
@@ -1133,11 +1148,11 @@
   function noteDialog(id) {
     const L = id && S().lists[id], st = L ? LU.state(L) : null;
     if (st) LU.markNoteRead(st);
-    const shared = st && isShared(st), nu = st ? LU.unread(st).length : 0;
+    const shared = st && isShared(st), nu = shared ? LU.unread(st).length : lists().reduce((a, l) => a + LU.unread(l).length, 0);
     // recherche en cours sur la page Notes : barre ▲ ▼ pour aller d'une occurrence à l'autre dans le texte (2.6.7)
     const nq = (ui.nq || "").trim(), nhits = st && nq ? hitsIn(st.text, nq) : [];
     let hi = 0;
-    const d = dialog(`<div class="dh"><h2>${st ? "Note" : "Nouvelle note"}</h2><button class="icon-del undo" data-x="undo" aria-label="Retour arrière" title="Retour arrière (Ctrl+Z)" disabled>${ic("undo", BLUE, 24)}</button><button class="icon-del undo" data-x="redo" aria-label="Retour avant" title="Retour avant (Ctrl+Y)" disabled>${ic("redo", BLUE, 24)}</button>${shared ? `<button class="icon-del" data-x="chat" aria-label="Messages" title="Messages">${ic("msg", BLUE, 24)}${nu ? `<span class="badge">${nu}</span>` : ""}</button>` : ""}<button class="icon-del okg" data-x="cancel" aria-label="Fermer la note" title="Fermer">${ic("check", OKGREEN, 32)}</button></div>
+    const d = dialog(`<div class="dh"><h2>${st ? "Note" : "Nouvelle note"}</h2><button class="icon-del undo" data-x="undo" aria-label="Retour arrière" title="Retour arrière (Ctrl+Z)" disabled>${ic("undo", BLUE, 24)}</button><button class="icon-del undo" data-x="redo" aria-label="Retour avant" title="Retour avant (Ctrl+Y)" disabled>${ic("redo", BLUE, 24)}</button><button class="icon-del okg" data-x="cancel" aria-label="Fermer la note" title="Fermer">${ic("check", OKGREEN, 32)}</button><button class="icon-del" data-x="chat" aria-label="${shared ? "Messages" : "Messagerie de toutes les listes"}" title="${shared ? "Messages" : "Messagerie de toutes les listes"}">${ic("msg", BLUE, 24)}${nu ? `<span class="badge">${nu}</span>` : ""}</button></div>
       ${nhits.length ? `<div class="occbar"><span id="nocc"></span><button data-x="oprev" aria-label="Occurrence précédente">${ic("up", BLUE, 22)}</button><button data-x="onext" aria-label="Occurrence suivante">${ic("down", BLUE, 22)}</button><button data-x="oclear" aria-label="Effacer la recherche">${ic("x", "#4a5370", 20)}</button></div>` : ""}
       <textarea id="nm" class="ntitle" rows="1" placeholder="Titre" maxlength="120" autocomplete="off">${esc(st ? displayName(st) : "")}</textarea>
       <div class="born">${esc(st ? noteBorn(st) : noteBorn({ createdAt: Date.now(), createdBy: S().ident.name }))}</div>
@@ -1167,7 +1182,7 @@
       if (b.dataset.x === "cancel") { persist(); close(); render(); }
       if (b.dataset.x === "undo") ed.undo();
       if (b.dataset.x === "redo") ed.redo();
-      if (b.dataset.x === "chat") { persist(); close(); chatDialog(st.id, null); }
+      if (b.dataset.x === "chat") { persist(); close(); if (shared) chatDialog(st.id, null); else goPage("msg"); }
       if (b.dataset.x === "onext" || b.dataset.x === "oprev") { hi = (hi + (b.dataset.x === "onext" ? 1 : -1) + nhits.length) % nhits.length; showHit(); }
       if (b.dataset.x === "oclear") { ui.nq = ""; b.closest(".occbar").remove(); ed.setQuery(""); render(); }
       if (b.closest(".fwrap")) later();
@@ -1493,23 +1508,29 @@
         <span class="nm"><b>${esc(displayName(l))}</b><small>${last ? esc(who(last.who) + " : " + last.text) : "Aucun message"}</small></span>${n ? `<i class="cnt">${n}</i>` : ""}</div>`).join("")
       : `<div class="muted">Aucune conversation. Les messages des listes partagées arrivent ici.</div>`}</div>`;
   }
+  /** Début proposé d'un message à tous (2.9.29) : note ou Action list ; laissé seul, il ne part pas. */
+  const aboutText = st => st.isNote || st.kindKey === "action" ? `${tr(st.isNote ? "Concernant la note" : "Concernant la liste d’actions")} ${displayName(st)}${lang() === "en" ? ":" : " :"}\n\n` : "";
+  /** Champ d'un message à tous : Entrée envoie, Maj + Entrée va à la ligne. */
+  const askField = (id, ph, start) => `<textarea id="${id}" class="ask" rows="${start ? 4 : 1}" placeholder="${ph}">${esc(start)}</textarea>`;
+  document.addEventListener("keydown", e => { if (e.target.matches && e.target.matches("textarea.ask") && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
   function msgConv(st) {
     const unread = new Set(LU.unread(st).map(u => u[0]));
     const when = t => new Date(t).toLocaleString(LOC(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     const qs = st.questions.slice().sort((a, b) => b.at - a.at);
     if (unread.size) setTimeout(() => LU.markSeen(st), 0); // seulement s'il y a du nouveau (markSeen redessine)
     return `<div class="mpage"><button class="chip" data-act="msgall">${ic("msg", BLUE, 18)} Toutes les conversations</button><h2>${esc(displayName(st))}</h2>
-      <form class="mform" data-mq="" style="display:flex;gap:8px"><input type="text" id="mq" placeholder="Message à tous" style="flex:1"><button class="btn-grad">Envoyer</button></form>
+      <form class="mform" data-mq="" style="display:flex;gap:8px">${askField("mq", "Message à tous", aboutText(st))}<button class="btn-grad">Envoyer</button></form>
       ${qs.length ? "" : `<div class="muted">Aucun message.</div>`}
       ${qs.map(q => { const it = q.item ? st.items.find(x => x.id === q.item) : null;
-        return `<div class="q"><div class="who">${unread.has(q.id) ? `<span class="new">● </span>` : ""}${esc(q.who)} · ${when(q.at)}${it ? " · " + esc(it.name) : ""}</div><div>${esc(q.text)}</div>
-        ${q.answers.map(a => `<div class="ans"><div class="who">${esc(a.who)} · ${when(a.at)}</div>${esc(a.text)}</div>`).join("")}
+        return `<div class="q"><div class="who">${unread.has(q.id) ? `<span class="new">● </span>` : ""}${esc(q.who)} · ${when(q.at)}${it ? " · " + esc(it.name) : ""}</div><div class="qt">${esc(q.text)}</div>
+        ${q.answers.map(a => `<div class="ans"><div class="who">${esc(a.who)} · ${when(a.at)}</div><span class="qt">${esc(a.text)}</span></div>`).join("")}
         <form class="mform" data-mq="${q.id}"><input type="text" id="mq-${q.id}" placeholder="Répondre"><button class="btn-line">Répondre</button></form></div>`; }).join("")}</div>`;
   }
   app.addEventListener("submit", e => {
     const f = e.target.closest(".mform"); if (!f) return;
     e.preventDefault();
-    const inp = f.querySelector("input"), t = inp.value.trim(); if (!t || !ui.msgList) return;
+    const inp = f.querySelector("input, textarea"), t = inp.value.trim(); if (!t || !ui.msgList) return;
+    if (inp.id === "mq" && t === aboutText(LU.state(S().lists[ui.msgList])).trim()) return;
     if (f.dataset.mq) LU.answer(ui.msgList, f.dataset.mq, t); else LU.ask(ui.msgList, t, null);
     inp.value = ""; inp.blur(); setTimeout(render, 100);
   });
@@ -1527,25 +1548,27 @@
     const item = chatCtx.itemId ? st.items.find(x => x.id === chatCtx.itemId) : null;
     const qs = st.questions.filter(q => !chatCtx.itemId || q.item === chatCtx.itemId).slice().sort((a, b) => b.at - a.at);
     const unread = new Set(LU.unread(st).map(u => u[0]));
-    const typing = d.querySelector("input:focus");
+    const q0 = d.querySelector("#q"), draft = !first && q0 ? q0.value : null; // message commencé : gardé
+    const typing = d.querySelector("input:focus, textarea:focus");
     if (typing && !first) return; // ne pas effacer une réponse en cours
     const when = t => new Date(t).toLocaleString(LOC(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     d.innerHTML = `<div class="dh"><h2>${item ? esc(item.name) : "Messages · " + esc(displayName(st))}</h2><button class="icon-del" data-x="cancel" aria-label="Fermer">${ic("x", "#4a5370", 24)}</button></div>
-      <form id="ask" style="display:flex;gap:8px"><input type="text" id="q" placeholder="${item ? "Message sur ce produit" : "Message à tous"}" style="flex:1;border:1px solid #dfe4f0;border-radius:10px;padding:10px 12px"><button class="btn-grad">Envoyer</button></form>
+      <form id="ask" style="display:flex;gap:8px">${askField("q", item ? "Message sur ce produit" : "Message à tous", draft != null ? draft : item ? "" : aboutText(st))}<button class="btn-grad">Envoyer</button></form>
       ${qs.length ? "" : `<div class="empty" style="padding:8px 0">Aucun message.</div>`}
       ${qs.map(q => {
         const it = q.item ? st.items.find(x => x.id === q.item) : null;
-        return `<div class="q"><div class="who">${unread.has(q.id) ? `<span class="new">● </span>` : ""}${esc(q.who)} · ${when(q.at)}${it && !item ? " · " + esc(it.name) : ""}</div><div>${esc(q.text)}</div>
-        ${q.answers.map(a => `<div class="ans"><div class="who">${esc(a.who)} · ${when(a.at)}</div>${esc(a.text)}</div>`).join("")}
+        return `<div class="q"><div class="who">${unread.has(q.id) ? `<span class="new">● </span>` : ""}${esc(q.who)} · ${when(q.at)}${it && !item ? " · " + esc(it.name) : ""}</div><div class="qt">${esc(q.text)}</div>
+        ${q.answers.map(a => `<div class="ans"><div class="who">${esc(a.who)} · ${when(a.at)}</div><span class="qt">${esc(a.text)}</span></div>`).join("")}
         <form data-q="${q.id}"><input type="text" placeholder="Répondre"><button class="btn-line">Répondre</button></form></div>`;
       }).join("")}`;
     LU.markSeen(st);
     capInput(d.querySelector("#q"));
-    if (first) d.querySelector("#q").focus();
+    if (first) { const q = d.querySelector("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   }
   modal.addEventListener("submit", e => {
     e.preventDefault(); if (!chatCtx) return;
-    const f = e.target, inp = f.querySelector("input"), t = inp.value.trim(); if (!t) return;
+    const f = e.target, inp = f.querySelector("input, textarea"), t = inp.value.trim(); if (!t) return;
+    if (f.id === "ask" && !chatCtx.itemId && t === aboutText(LU.state(S().lists[chatCtx.listId])).trim()) return;
     if (f.id === "ask") LU.ask(chatCtx.listId, t, chatCtx.itemId); else LU.answer(chatCtx.listId, f.dataset.q, t);
     inp.value = ""; inp.blur(); setTimeout(() => refreshChat(true), 100);
   });
@@ -2271,7 +2294,6 @@
       }
       case "newnote": if (!proBlocked("list", "note")) noteDialog(null); break;
       case "noteview": ui.noteCards = v === "cards"; render(); break;
-      case "nsort": ui.nsort = v; render(); break;
       case "occ": moveOcc(Number(v)); break;
       case "nqclear": ui.nq = ""; render(); break;
       case "notemenu": {
@@ -2324,7 +2346,9 @@
         break;
       }
       case "newlist": if (!proBlocked("list", firstKind())) newListDialog(); break;
-      case "order": { LU.setLay(Object.assign({}, lay(), { first: v })); render(); const a = document.querySelector("aside"); if (a) a.scrollTop = 0; break; }
+      // 2.9.29 : la catégorie passe en haut et s'ouvre, les autres se replient ; le titre, lui, l'ouvre ou la replie sur place
+      case "order": { LU.setLay(Object.assign({}, lay(), { first: v })); ui.kinds = [v]; ui.trashOpen = false; render(); const a = document.querySelector("aside"); if (a) a.scrollTop = 0; break; }
+      case "fold-kind": ui.kinds = openKinds().includes(v) ? openKinds().filter(k => k !== v) : openKinds().concat(v); render(); break;
       case "about": aboutView(); break;
       case "thrown": ui.trash = v; ui.page = "lists"; ui.notes = false; render(); break;
       case "closetrash": ui.trash = null; render(); break;
@@ -2890,13 +2914,17 @@
   }
   app.addEventListener("change", e => { if (e.target.id === "file") attach([...e.target.files]); });
   // recherche dans les notes : seul le contenu de la page Notes est redessiné
-  app.addEventListener("input", e => { if (e.target.id === "nq") { ui.nq = e.target.value; ui.occ = 0; const b = document.getElementById("notesbody"); if (b) b.innerHTML = notesBody(lists()); } });
+  function drawNotes() {
+    const b = document.getElementById("notesbody"), o = document.getElementById("occ"); if (!b) return null;
+    b.innerHTML = notesBody(lists()); if (o) o.innerHTML = ui.occHtml;
+    return b;
+  }
+  app.addEventListener("input", e => { if (e.target.id === "nq") { ui.nq = e.target.value; ui.occ = 0; drawNotes(); } });
   // occurrence suivante / précédente (2.6.7) : la carte de l'occurrence en cours vient à l'écran
   function moveOcc(d) {
     if (!ui.occN) return;
     ui.occ = ((ui.occ || 0) + d + ui.occN) % ui.occN;
-    const b = document.getElementById("notesbody"); if (!b) return;
-    b.innerHTML = notesBody(lists());
+    const b = drawNotes(); if (!b) return;
     const c = b.querySelector("mark.cur") || b.querySelector(".ncard.cur"); if (c) c.scrollIntoView({ block: "center", behavior: "smooth" });
   }
   app.addEventListener("keydown", e => { if (e.target.id === "nq" && e.key === "Enter") { e.preventDefault(); moveOcc(e.shiftKey ? -1 : 1); } });

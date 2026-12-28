@@ -301,7 +301,7 @@ button.abwf:hover { background: rgba(255,255,255,.06); }
 .pclist button.on { background: #e4e9fa; }
 .pedit input { width: 64px; font-size: 13px; font-weight: 600; padding: 1px 6px; border: 1px solid #c3cadb; border-radius: 6px; margin: 0 2px; }
 /* 2.8.0 : Corbeille ; 2.9.28 : étiquette comme les autres types, repliable */
-.trashsec .gt { flex: 1; display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 30px; } .trashsec .gt b { flex: 1; font-weight: 600; }
+.foldsec .gt { flex: 1; display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 30px; } .foldsec .gt b { flex: 1; font-weight: 600; }
 .lrow.trow { margin-bottom: 2px; }
 .lrow.trow .lic { background: none; } .lrow.trow .tl { color: #5b6276; } .lrow.trow .tn { font-weight: 600; color: #7a839a; padding: 0 8px; }
 .tempty { font-size: 13px; color: #7a839a; padding: 4px 10px; }
@@ -338,7 +338,7 @@ textarea#ct { min-height: 120px; border: 1px solid var(--line); border-radius: 1
 .seg.nview { flex: none; width: 96px; }
 .found { padding: 0 22px 6px; font-size: 13px; color: var(--muted); }
 .found b { color: var(--blue); }
-#notesbody { padding: 0 20px 20px; display: flex; flex-direction: column; gap: 8px; }
+#notesbody { padding: 14px 20px 20px; display: flex; flex-direction: column; gap: 8px; }
 #notesbody .grp { padding: 6px; gap: 8px; }
 #notesbody .red { color: #d93025; font-weight: 700; }
 .ngrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
@@ -424,9 +424,6 @@ mark { background: #ffe58a; color: inherit; border-radius: 3px; }
 .ntx .pre::before { font-size: 13px; margin-right: 4px; }
 .ntx .pre.ck::before { font-size: 14px; }
 /* Notes (2.6.7) : tri, occurrence en cours, barre ▲ ▼ */
-.nsorts { display: flex; gap: 3px; background: #e4e9fa; border-radius: 12px; padding: 3px; height: 46px; }
-.nsorts button { border: 0; background: transparent; border-radius: 9px; padding: 0 14px; font-weight: 600; font-size: 14px; color: #5d6680; cursor: pointer; }
-.nsorts button.on { background: #2a4bc8; color: #fff; }
 .occbar { display: flex; align-items: center; gap: 6px; background: #fff4d6; border: 1.5px solid #f0b429; border-radius: 12px; padding: 3px 4px 3px 12px; height: 44px; max-width: 640px; font-size: 14px; margin-bottom: 8px; }
 .occbar span { flex: 1; }
 .occbar b { color: #2a4bc8; }
@@ -649,10 +646,10 @@ input.code4 { font-size: 22px; letter-spacing: 8px; text-align: center; width: 1
 .row.focus { outline: 2px solid var(--blue); outline-offset: 1px; }
 /* 2.9.8 : Messagerie à côté de Paramètres, 3 lignes de tuiles */
 .head { min-height: 54px; }
-.head .msgbtn:hover { background: #eef2fd; }
-.head .msgbtn { margin-left: auto; background: transparent; cursor: pointer; } .head .setbtn { margin-left: 0; }
-.head .msgbtn span { width: 46px; height: 32px; border-radius: 16px; display: grid; place-items: center; } .head .msgbtn.on span { background: #e4e9fa; }
-.head .msgbtn .badge { position: absolute; top: 0; right: 0; font-style: normal; }
+.msgbtn:hover { background: #eef2fd; }
+.msgbtn { background: transparent; cursor: pointer; }
+.msgbtn span { width: 46px; height: 32px; border-radius: 16px; display: grid; place-items: center; } .msgbtn.on span { background: #e4e9fa; }
+.msgbtn .badge { position: absolute; top: 0; right: 0; font-style: normal; }
 /* 2.9.9 : Paramètres : logo plus grand avec nom et version dans la même police ; fenêtre Options */
 @font-face { font-family: "ListUp nom"; src: url(listup.woff2) format("woff2"); font-display: block; }
 .ahero { position: relative; flex: none; height: 360px; padding-top: 248px; box-sizing: border-box; overflow: hidden; text-align: center; color: #eef3ff; font-family: "ListUp nom", "DejaVu Sans", Verdana, sans-serif; }
@@ -691,3 +688,18 @@ input.code4 { font-size: 22px; letter-spacing: 8px; text-align: center; width: 1
 .bkn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .bkn div { background: #fff; border-radius: 12px; padding: 8px 10px; } .bkn b { display: block; font-size: 22px; font-weight: 800; color: var(--blue); } .bkn span { font-size: 13px; color: var(--muted); }
 .bkname { background: #fff; border-radius: 12px; padding: 12px; }
 .btn-line.big { height: 52px; font-size: 16px; }
+/* 2.9.29 : barres du bas (écran Listes, page Notes), 44 px comme sur le téléphone */
+.lbar { height: 44px; display: flex; align-items: center; gap: 8px; background: #f4f6fb; border-top: 1px solid var(--line); padding: 0 12px; flex: none; }
+aside { padding-bottom: 0; }
+aside .foot { padding-bottom: 12px; }
+aside .lbar { position: sticky; bottom: 0; margin: 0 -12px; z-index: 2; }
+.lbar .lb { flex: 1; display: flex; align-items: center; justify-content: center; height: 36px; border: 0; background: transparent; padding: 0; }
+.lbar .lb svg { box-sizing: content-box; padding: 5px 13px; border-radius: 16px; } .lbar .lb:hover svg { background: #e9edf8; } .lbar .lb.on svg { background: #e4e9fa; }
+.lbar .plus { width: 48px; height: 34px; flex: none; border: 0; border-radius: 17px; background: var(--grad); color: #fff; font-size: 24px; line-height: 30px; padding: 0 0 3px; } .lbar .plus:hover { filter: brightness(1.08); }
+.nfoot { position: sticky; bottom: 0; margin-top: auto; z-index: 2; } .nfoot .occbar { margin: 0 12px 6px; max-width: none; }
+.lbar .nsearch { height: 34px; max-width: none; min-width: 0; border: 0; border-radius: 17px; background: #e4e9fa; } .lbar .nsearch .icon-del { width: 32px; height: 32px; }
+.lbar .seg.nview { height: 34px; border-radius: 17px; } .lbar .seg.nview button { border-radius: 14px; }
+main { min-height: 100vh; }
+textarea.ask { flex: 1; border: 1px solid #dfe4f0; border-radius: 10px; padding: 10px 12px; font: inherit; resize: vertical; } .qt { white-space: pre-line; }
+form:has(> textarea.ask) { align-items: flex-end; }
+header.top [data-act=chat] { background: transparent; } header.top [data-act=chat]:hover { background: #eef2fd; }
