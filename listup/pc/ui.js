@@ -62,7 +62,6 @@
     search: "M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z",
     vcards: "M20 13H3c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h17c.55 0 1-.45 1-1v-6c0-.55-.45-1-1-1zm0-10H3c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h17c.55 0 1-.45 1-1V4c0-.55-.45-1-1-1z",
     vlines: "M4 15h16v-2H4v2zm0 4h16v-2H4v2zm0-8h16V9H4v2zm0-6v2h16V5H4z",
-    expand: "M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z",
     widgets: "M13 13v8h8v-8h-8zM3 21h8v-8H3v8zM3 3v8h8V3H3zm13.66-1.31L11 7.34 16.66 13l5.66-5.66-5.66-5.65z",
     boxon: "M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
     boxoff: "M19 5v14H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z",
@@ -98,6 +97,8 @@
   };
   const ic = (k, fill = "#5b6276", s = 24) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="${fill}"${k === "act" ? ' fill-rule="evenodd"' : ""} d="${P[k]}"/></svg>`;
   const BLUE = "#2a4bc8";
+  /** Agrandir (2.9.32, choix A2) : quatre coins en hauteur, comme ExpandButton du téléphone. */
+  const EXPAND = `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${BLUE}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7.5V3h4M14 3h4v4.5M18 16.5V21h-4M10 21H6v-4.5"/></svg>`;
   /** 2.9.19 : logo code-barres, toujours dans un rectangle (bouton de la fiche, produits déjà scannés), comme BarcodeLogo du téléphone. */
   const bcLogo = h => `<svg aria-hidden="true" width="${h * 1.5}" height="${h}" viewBox="0 0 30 20"><rect x="1" y="1" width="28" height="18" rx="4" fill="#fff" stroke="${BLUE}" stroke-width="1.8"/><path fill="${BLUE}" d="M6.67 4.75h1.67v10.5H6.67zM9.17 4.75H10v10.5h-.83zM10.83 4.75h2.5v10.5h-2.5zM14.17 4.75H15v10.5h-.83zM16.67 4.75h1.67v10.5h-1.67zM19.17 4.75H20v10.5h-.83zM20.83 4.75h2.5v10.5h-2.5z"/></svg>`;
   const OKGREEN = "#2f9e44"; // coches de validation (2.9.14), comme OkGreen du téléphone
@@ -266,13 +267,23 @@
     if (g) { l.groupOf[listId] = g; if (!l.groups.includes(g)) l.groups.push(g); } else delete l.groupOf[listId];
     LU.setLay(l);
   }
-  /** 2.9.30 : une note est toujours dans un groupe ; sans groupe enregistré, elle est dans « Principales » (toujours là, en premier). */
+  /** 2.9.30 : une note est toujours dans un groupe ; sans groupe enregistré, elle est dans « Principales » (toujours là). */
   const MAIN = "Principales";
   const isMain = g => !g || !g.trim() || ["principales", "main"].includes(g.trim().toLowerCase());
   const noteGroupOf = id => groupOf(id) || MAIN;
   const groupLabel = g => g === MAIN ? tr(g) : g;
-  /** Groupes de ces notes : « Principales » (même vide), puis les autres, seulement s'ils ont une note. */
-  const noteGroups = ns => { const used = new Set(ns.map(l => noteGroupOf(l.id))); return [MAIN, ...lay().groups.filter(g => g !== MAIN && used.has(g))]; };
+  /** Ordre des groupes, « Principales » compris (2.9.32) : en premier tant qu'il n'a pas été déplacé. */
+  const withMain = () => lay().groups.includes(MAIN) ? lay().groups : [MAIN, ...lay().groups];
+  /** Groupes où ranger une liste : « Principales » n'y est que si une liste y est vraiment. */
+  const listGroups = () => lay().groups.filter(g => g !== MAIN || Object.values(lay().groupOf).includes(g));
+  /** Groupes de ces notes, dans l'ordre choisi : « Principales » (même vide), et les autres seulement s'ils ont une note. */
+  const noteGroups = ns => { const used = new Set(ns.map(l => noteGroupOf(l.id))); return withMain().filter(g => g === MAIN || used.has(g)); };
+  /** Glisse le groupe g à la place de to, parmi les groupes affichés vis : l'ordre affiché devient l'ordre gardé. */
+  function moveGroup(g, to, vis, note) {
+    const i = vis.indexOf(g), j = vis.indexOf(to); if (i < 0 || j < 0 || i === j) return;
+    const next = vis.slice(); next.splice(j, 0, next.splice(i, 1)[0]);
+    editLay(l => { l.groups = (note ? withMain() : l.groups).map(x => vis.includes(x) ? next.shift() : x); });
+  }
   /** Range une note dans un groupe ; un groupe qui n'a plus rien disparaît. Le groupe d'arrivée se déplie. */
   function setNoteGroup(id, g) {
     const old = noteGroupOf(id); g = (g || "").trim();
@@ -577,7 +588,7 @@
         else if (gs.length === 1) html += of.map(nrow).join("");
         else for (const g of gs) {
           const n = of.filter(l => noteGroupOf(l.id) === g).length;
-          html += `<div class="ngrp" data-grp="${esc(g)}" data-kind="note"><div class="gh lrow ${ui.notes && ui.ngroup === g ? "on" : ""}" ${g === MAIN ? "" : `draggable="true" data-grpdrag="${esc(g)}"`} data-act="notegrp" data-v="${esc(g)}" role="button" tabindex="0"${tintSt(LU.colOf(LU.colKey.group(g)) || LU.colOf(LU.colKey.section("note")))}><span class="lic">${ic("folder", BLUE, 20)}</span>
+          html += `<div class="ngrp" data-grp="${esc(g)}" data-kind="note"><div class="gh lrow ${ui.notes && ui.ngroup === g ? "on" : ""}" draggable="true" data-grpdrag="${esc(g)}" data-act="notegrp" data-v="${esc(g)}" role="button" tabindex="0"${tintSt(LU.colOf(LU.colKey.group(g)) || LU.colOf(LU.colKey.section("note")))}><span class="lic">${ic("folder", BLUE, 20)}</span>
             <span class="nm"><b>${raw(groupLabel(g))}</b><small>${n} note${n > 1 ? "s" : ""}</small></span>
             <button class="more" data-act="grpmenu" data-v="${esc(g)}" data-k="note" aria-label="Gérer le groupe ${esc(groupLabel(g))}">${ic("more", "#5d6680", 20)}</button></div></div>`;
         }
@@ -745,10 +756,16 @@
     return html + `</div>`;
   }
 
+  /** Tri choisi ; To do n'a ni responsable ni date de demande (2.9.32) : elle s'ouvre triée par Demandeur. */
+  function sortOf(st, status) {
+    const so = ui.sort[status];
+    if (st.isAction) return so || { k: "person", asc: true };
+    return so && so.k !== "person" && so.k !== "asked" ? so : { k: "req", asc: true };
+  }
   function todoView(st, status) {
     const rows = st.items.filter(x => x.status === status || (status === "todo" && x.status === "later"));
     const hl = highlighted();
-    const so = ui.sort[status] || { k: "person", asc: true };
+    const so = sortOf(st, status);
     const today = todayUtc();
     const m = mine(st.id, rows);
     let groups;
@@ -784,7 +801,7 @@
     // le compteur est dans la barre du haut (2.6.2) ; seuls les anciens « reportés » le gardent ici
     const label = status === "later" ? `<b>${n}</b> ${n > 1 ? "reportés" : "reporté"}` : "";
     // 2.9.31 : tris en icônes sur une ligne, comme le téléphone ; seul le tri choisi montre son nom et son sens
-    const sl = [["req", "Demandeur", "ask"], ...(st.isAction ? [["asked", "Demande", "caladd"]] : []), ["person", "Responsable", "person"], ["date", "Échéance", "cal"], ["prio", "Priorité", "flag"]];
+    const sl = [["req", "Demandeur", "ask"], ...(st.isAction ? [["person", "Responsable", "person"], ["asked", "Demandé le", "caladd"]] : []), ["date", "Objectif", "cal"], ["prio", "Priorité", "flag"]];
     const sorts = `<div class="sorts">${sl.map(([k, l, i]) => { const on = so.k === k; return `<button class="${on ? "on" : ""}" data-act="sort" data-v="${k}" title="Trier par ${l}" aria-label="Trier par ${l}">${ic(i, on ? "#fff" : "#5b6276", 20)}${on ? `<span>${l}${so.asc ? " ↓" : " ↑"}</span>` : ""}</button>`; }).join("")}</div>`;
     let html = countBar(n, label, [], sorts);
     if (!n) return html + `<div class="empty">${status === "todo" ? "Rien à faire." : status === "later" ? "Rien de reporté." : "Rien de fait pour l’instant."}</div>`;
@@ -961,7 +978,7 @@
     const q = (ui.nq || "").trim();
     const all = arranged(ls).filter(l => l.isNote);
     const of = all.filter(l => noteHit(l, q));
-    // 2.9.30 : le groupe touché en haut, puis « Principales » et les autres ; un seul groupe : pas d'étiquette
+    // 2.9.30 : le groupe touché en haut, puis les autres dans leur ordre ; un seul groupe : pas d'étiquette
     const gs = noteGroups(all).sort((a, b) => (b === ui.ntop) - (a === ui.ntop)), flat = gs.length === 1;
     const shown = gs.flatMap(g => of.filter(l => noteGroupOf(l.id) === g));
     const occs = q ? shown.flatMap(l => occurrences(l, q)) : [];
@@ -976,7 +993,7 @@
     else for (const g of gs) {
       const inside = of.filter(l => noteGroupOf(l.id) === g), shut = !q && !!ui.nopen && !ui.nopen.includes(g);
       if (q && !inside.length) continue;
-      html += `<div class="grp" data-grp="${esc(g)}" data-kind="note"><div class="gh" ${g === MAIN || g === ui.ntop ? "" : `draggable="true" data-grpdrag="${esc(g)}"`}><span class="gt" data-act="fold-ngrp" data-v="${esc(g)}">${ic("folder", BLUE, 18)}<b translate="no">${esc(groupLabel(g))} · ${inside.length}</b>${ic(shut ? "right" : "down", BLUE, 20)}</span>
+      html += `<div class="grp" data-grp="${esc(g)}" data-kind="note"><div class="gh" ${q ? "" : `draggable="true" data-grpdrag="${esc(g)}"`}><span class="gt" data-act="fold-ngrp" data-v="${esc(g)}">${ic("folder", BLUE, 18)}<b translate="no">${esc(groupLabel(g))} · ${inside.length}</b>${ic(shut ? "right" : "down", BLUE, 20)}</span>
         <button class="more" data-act="grpmenu" data-v="${esc(g)}" data-k="note" aria-label="Gérer le groupe ${esc(groupLabel(g))}">${ic("moreh", BLUE, 22)}</button></div>${shut ? "" : `<div class="gin">${grid(inside)}</div>`}</div>`;
     }
     if (!of.length && !q) html += `<div class="empty">Aucune note. Touchez + pour en créer une.</div>`;
@@ -994,7 +1011,7 @@
    * Champ Description (2.8.5) : aperçu mis en forme comme les notes, un clic l'ouvre en grand dans l'éditeur des notes ;
    * double flèche en bas à droite. Le texte (Markdown léger) est gardé dans un champ caché #id (lu par .value).
    */
-  const descField = (id, label, value) => `<div class="fld"><span class="flab">${label}</span><span class="descwrap"><input type="hidden" id="${id}" value="${esc(value)}"><div class="descpv ntx" tabindex="0" role="button" title="Ouvrir en grand" aria-label="${label}">${mdHtml(value)}</div><span class="descopen" aria-hidden="true">${ic("expand", BLUE, 20)}</span></span></div>`;
+  const descField = (id, label, value) => `<div class="fld"><span class="flab">${label}</span><span class="descwrap"><input type="hidden" id="${id}" value="${esc(value)}"><div class="descpv ntx" tabindex="0" role="button" title="Ouvrir en grand" aria-label="${label}">${mdHtml(value)}</div><span class="descopen" aria-hidden="true">${EXPAND}</span></span></div>`;
   /** Branche le champ ; rend show() qui redessine l'aperçu après un changement de .value par le code. */
   function wireDesc(d, id, titleFn, onChange) {
     const br = d.querySelector("#" + id), wrap = br.parentElement, pv = wrap.querySelector(".descpv");
@@ -1003,6 +1020,13 @@
     pv.addEventListener("click", open); pv.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
     wrap.querySelector(".descopen").addEventListener("click", open);
     return show;
+  }
+  /** Description écrite dans la fiche même (2.9.32), signes cachés ; le bouton des quatre coins ouvre l'éditeur en grand. */
+  function wireDescHere(d, id, titleFn, onChange) {
+    const br = d.querySelector("#" + id), el = br.parentElement.querySelector(".descpv"), ed = noteEditor(el, br.value);
+    ed.onText(v => { if (v !== br.value) { br.value = v; onChange(); } });
+    br.parentElement.querySelector(".descopen").addEventListener("click", () => descEditor(titleFn(), br.value, v => ed.set(cap(v))));
+    return () => { const n = ed.value().length; ed.select(n, n); };
   }
   /** Texte d'une note mis en forme, pour les aperçus (signes cachés, mot cherché surligné). */
   function mdHtml(t, q, cur) { return mdSpans(t, q, cur, false); }
@@ -1061,7 +1085,8 @@
       const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r);
       if (scroll) { const at = r.getBoundingClientRect(), pb = box.getBoundingClientRect(); box.scrollTop += at.top - pb.top - box.clientHeight / 2; }
     }
-    function draw(s, e) { el.innerHTML = mdSpans(t, q, -1, true); el.classList.toggle("empty", !t); if (s != null) select(s, e); lit(); }
+    let onText = () => {}; // suit le texte (description écrite dans la fiche, 2.9.32)
+    function draw(s, e) { el.innerHTML = mdSpans(t, q, -1, true); el.classList.toggle("empty", !t); if (s != null) select(s, e); lit(); onText(t); }
     let onNow = {}, os = 0; // [os] : curseur ou début de sélection avant la frappe
     // boutons allumés, pastille à la couleur du texte (2.9.28)
     const colNow = () => (Object.keys(onNow).find(k => k[0] === "#") || "#").slice(1);
@@ -1182,7 +1207,7 @@
     el.addEventListener("click", e => { const a = e.target.closest(".ln"); if (!a || !(e.ctrlKey || e.metaKey)) return; const at = off(a.firstChild, 0), L = MD.linkAt(t, at, at); if (L) window.open(L.url.includes(":") ? L.url : "https://" + L.url, "_blank", "noopener"); });
     document.addEventListener("selectionchange", () => { if (document.activeElement === el) refresh(); });
     draw();
-    return { bar, value: () => t, select, undo: back, redo: fwd, onHist: f => { onHist = () => f(undo.length > 0, redo.length > 0); onHist(); }, setQuery: v => { q = v; const [s, e] = getSel(); draw(s, e); } };
+    return { bar, value: () => t, set: v => { t = v; draw(); }, onText: f => { onText = f; }, select, undo: back, redo: fwd, onHist: f => { onHist = () => f(undo.length > 0, redo.length > 0); onHist(); }, setQuery: v => { q = v; const [s, e] = getSel(); draw(s, e); } };
   }
   /** Page d'écriture d'une note (2.6.6) : titre et texte modifiables directement, Valider en haut à droite ; la croix annule. id null : nouvelle note. */
   function noteDialog(id) {
@@ -1588,7 +1613,7 @@
     const sep = `<i class="vsep"></i>`;
     const d = blockDialog(`${blockHead("", isNew ? "Ajouter" : "Modifier", col, "Supprimer", "Fermer")}
       <div class="blk grow tblk"><textarea id="nm" rows="1" class="bname" maxlength="120" placeholder="Titre" autocomplete="off">${esc(x.name)}</textarea>
-        <span class="descwrap tdesc"><input type="hidden" id="brand" value="${esc(x.brand)}"><div class="descpv ntx" tabindex="0" role="button" title="Ouvrir en grand" aria-label="Description" data-ph="${esc(tr("Description"))}">${mdHtml(x.brand)}</div><button class="descopen" title="Ouvrir en grand" aria-label="Ouvrir en grand">${ic("expand", BLUE, 19)}</button></span></div>
+        <span class="descwrap tdesc"><input type="hidden" id="brand" value="${esc(x.brand)}"><div class="descpv ntx" role="textbox" aria-multiline="true" aria-label="Description" spellcheck="true" data-ph="${esc(tr("Description"))}"></div><button class="descopen" title="Ouvrir en grand" aria-label="Ouvrir en grand">${EXPAND}</button></span></div>
       ${act ? `<div class="blk line">${name("req", "Demandeur", x.req, "Nom")}<span class="arw" title="demande à">${ic("arrow", BLUE, 22)}</span>${name("to", "Responsable", x.to, "Nom")}</div>
         <div class="blk line">${date("asked", "Demandé le")}${sep}${date("due", "Objectif")}${sep}${prios}</div>`
         : `<div class="blk line">${name("req", "Demandeur", x.req, "Nom")}${sep}${date("due", "Objectif")}${sep}${prios}</div>`}
@@ -1598,7 +1623,7 @@
     capInput(ti); ti.addEventListener("input", () => { if (ti.value.includes("\n")) ti.value = ti.value.replace(/\n/g, ""); grow(); });
     ti.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
     setTimeout(grow, 0); if (isNew) ti.focus();
-    wireDesc(d, "brand", () => ti.value.trim() || "Description", () => persist());
+    const toDesc = wireDescHere(d, "brand", () => ti.value.trim() || "Description", () => later());
     const book = nameBook(st);
     ["#req", "#to"].forEach(s => { const i = q(s); if (i) { capInput(i); wireName(i, book, () => later()); } });
     const drawDates = () => { for (const f of ["due", "asked"]) { const b = q(`#${f}Txt`); if (b) { b.textContent = dates[f] ? shortDay(dates[f]) : tr("Date"); b.classList.toggle("none", !dates[f]); } } };
@@ -1607,8 +1632,10 @@
     // pièces jointes : pastilles icône + nom, sur une ligne qui glisse
     const pending = [];
     const tickets = () => { const L = S().lists[st.id]; return itemId && L ? LU.state(L).tickets.filter(t => t.item === itemId) : []; };
-    const pill = (nm, img, id) => `<button class="fpill" ${id ? `data-doc="${id}"` : "disabled"}><i class="${img ? "im" : ""}">${ic(img ? "img" : "file", img ? "#fff" : "#d92d20", 16)}</i><span${nm === "Photo" || nm === "Document" ? "" : ` translate="no"`}>${esc(nm)}</span></button>`;
-    const drawPcs = () => { const h = tickets().map(t => pill(t.file || (isImg(t) ? "Photo" : "Document"), isImg(t), t.id)).join("") + pending.map(f => pill(f.name, f.type.startsWith("image/"))).join(""); if (q("#pcs").dataset.h !== h) { q("#pcs").innerHTML = h; q("#pcs").dataset.h = h; } };
+    // 2.9.32 : photo sans vrai nom : « Photo » et la date de son ajout (comme attachName du téléphone)
+    const attName = (n, img, at) => { n = (n || "").trim(); return n && n !== "Photo" && n !== "Document" && !(img && /^[\d _-]+(\.\w+)?$/.test(n)) ? n : `${tr(img ? "Photo" : "Document")} ${new Date(at).toLocaleDateString(LOC(), { day: "2-digit", month: "2-digit" })} ${hourOf(at)}`; };
+    const pill = (nm, img, id) => `<button class="fpill" ${id ? `data-doc="${id}"` : "disabled"}><i class="${img ? "im" : ""}">${ic(img ? "img" : "file", img ? "#fff" : "#d92d20", 16)}</i><span translate="no">${esc(nm)}</span></button>`;
+    const drawPcs = () => { const h = tickets().map(t => pill(attName(t.file, isImg(t), t.at), isImg(t), t.id)).join("") + pending.map(f => pill(attName(f.name, f.type.startsWith("image/"), Date.now()), f.type.startsWith("image/"))).join(""); if (q("#pcs").dataset.h !== h) { q("#pcs").innerHTML = h; q("#pcs").dataset.h = h; } };
     ["#phf", "#dcf"].forEach(s => q(s).addEventListener("change", e => {
       e.stopPropagation(); for (const f of e.target.files) { if (f.size > 10 * 1024 * 1024) toast(`« ${f.name} » dépasse 10 Mo.`); else pending.push(f); }
       e.target.value = ""; drawPcs(); persist();
@@ -1633,7 +1660,7 @@
     }
     d.refresh = drawPcs; drawPcs();
     d.addEventListener("input", later);
-    q(".tblk").addEventListener("click", e => { if (e.target === e.currentTarget || e.target.classList.contains("tdesc")) q(".descpv").click(); });
+    q(".tblk").addEventListener("click", e => { if (e.target === e.currentTarget || e.target.classList.contains("tdesc")) toDesc(); });
     d.addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.p) { pr = +b.dataset.p; drawPrio(); later(); }
@@ -1873,7 +1900,7 @@
       <label>Nouveau groupe<input type="text" id="gn" maxlength="60" placeholder="Vacances"></label>
       <div style="font-size:13px;color:#5d6680">Listes à y ranger</div><div class="chips" id="gl">${ls.map(l => `<button data-l="${l.id}" translate="no">${esc(displayName(l))}</button>`).join("")}</div>
       <div class="acts"><span class="grow"></span><button class="btn-grad" data-x="ok">Créer</button></div>`);
-    const drawG = () => { d.querySelector("#glist").innerHTML = lay().groups.map(g => `<div class="gline">${ic("folder", BLUE, 18)}<span>${esc(g)} · ${ls.filter(l => groupOf(l.id) === g).length}</span><button class="icon-del" data-del="${esc(g)}" aria-label="Supprimer le groupe ${esc(g)}">${ic("del", "#b42318", 24)}</button></div>`).join(""); };
+    const drawG = () => { d.querySelector("#glist").innerHTML = listGroups().map(g => `<div class="gline">${ic("folder", BLUE, 18)}<span>${esc(g)} · ${ls.filter(l => groupOf(l.id) === g).length}</span><button class="icon-del" data-del="${esc(g)}" aria-label="Supprimer le groupe ${esc(g)}">${ic("del", "#b42318", 24)}</button></div>`).join(""); };
     drawG(); capInput(d.querySelector("#gn"));
     d.addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return;
@@ -2576,7 +2603,7 @@
           ...(ls.isTodo ? [] : [{ label: "Magasin…", run: () => storeDialog(ls) }]),
           // 2.7.3 : partager la liste d'ici (invitation, avec ses couleurs du moment)
           { label: "Partager", run: () => shareList(id) },
-          ...lay().groups.filter(x => x !== g).map(x => ({ label: `Ranger dans « ${x} »`, run: () => { setGroup(id, x); render(); } })),
+          ...listGroups().filter(x => x !== g).map(x => ({ label: `Ranger dans « ${x} »`, run: () => { setGroup(id, x); render(); } })),
           { label: "Nouveau groupe…", run: () => askText("Nouveau groupe", "", "Créer", n => { setGroup(id, n); render(); }) },
           ...(g ? [{ label: `Sortir de « ${g} »`, run: () => { setGroup(id, null); flashIds([id]); render(); } }] : []),
           ...(ls.kindKey === "shop" ? [{ label: "Archiver", run: () => { archiveList(id, true); render(); } }] : []),
@@ -2658,7 +2685,7 @@
         break;
       }
       case "foldall": { const keys = JSON.parse(el.dataset.keys); const c = new Set(S().closed); keys.forEach(k => v === "1" ? c.add(k) : c.delete(k)); S().closed = [...c]; LU.save(); render(); break; }
-      case "sort": { const status = ui.tab === "shop" ? "todo" : ui.tab; const so = ui.sort[status] || { k: "person", asc: true }; ui.sort[status] = so.k === v ? { k: v, asc: !so.asc } : { k: v, asc: true }; saveUi(); render(); break; }
+      case "sort": { const status = ui.tab === "shop" ? "todo" : ui.tab; const so = sortOf(curList(), status); ui.sort[status] = so.k === v ? { k: v, asc: !so.asc } : { k: v, asc: true }; saveUi(); render(); break; }
       case "remove": {
         const self = id === S().ident.dev;
         askConfirm(self ? `Vous désinscrire de « ${displayName(st)} » ?` : `Retirer ${v} de la liste ?`, "", self ? "Se désinscrire" : "Retirer", () => LU.removeMember(st.id, id, v));
@@ -3192,7 +3219,7 @@
   // glisser-déposer : produits (ordre personnel, changement de catégorie), catégories, fichiers
   app.addEventListener("dragstart", e => {
     const r = e.target.closest && e.target.closest("[data-item],[data-catdrag],[data-list],[data-grpdrag]"); if (!r) return;
-    dragging = r.dataset.item ? { item: r.dataset.item, due: r.dataset.due } : r.dataset.list ? { list: r.dataset.list } : r.dataset.grpdrag ? { grp: r.dataset.grpdrag } : { cat: r.dataset.catdrag };
+    dragging = r.dataset.item ? { item: r.dataset.item, due: r.dataset.due } : r.dataset.list ? { list: r.dataset.list } : r.dataset.grpdrag ? { grp: r.dataset.grpdrag, note: !!r.closest('[data-kind="note"]') } : { cat: r.dataset.catdrag };
     e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "x");
   });
   app.addEventListener("dragend", () => { dragging = null; document.querySelectorAll(".drag-over").forEach(x => x.classList.remove("drag-over")); if (renderPending) { renderPending = false; render(); } });
@@ -3238,10 +3265,16 @@
       LU.setLay(l); if (before && !g) flashIds([d.list]);
     } else if (d.grp) {
       const sec = e.target.closest(".grp,.ngrp");
-      if (sec && sec.dataset.grp !== d.grp) { const l = JSON.parse(JSON.stringify(lay())); l.groups = l.groups.filter(x => x !== d.grp); l.groups.splice(l.groups.indexOf(sec.dataset.grp), 0, d.grp); LU.setLay(l); }
+      // 2.9.32 : groupes de notes, « Principales » compris ; vers le bas, le groupe se pose après celui visé, vers le haut avant
+      if (sec && (sec.dataset.kind === "note") === !!d.note) {
+        const ns = lists().filter(l => l.isNote), page = sec.matches(".grp") && d.note;
+        const vis = !d.note ? lay().groups : page ? noteGroups(ns).sort((a, b) => (b === ui.ntop) - (a === ui.ntop)) : noteGroups(ns);
+        moveGroup(d.grp, sec.dataset.grp, vis, d.note);
+        if (page) { ui.ntop = null; saveUi(); }
+      }
     } else if (d.item && st) {
       const target0 = e.target.closest("[data-item]"), sec = e.target.closest(".cat");
-      // tri par Échéance : on déplace seulement parmi les éléments de la même date (comme le téléphone)
+      // tri par Objectif : on déplace seulement parmi les éléments de la même date (comme le téléphone)
       const target = target0 && d.due != null && target0.dataset.due !== d.due ? null : target0;
       if (d.due != null && !target) { render(); return; }
       const all = mine(st.id, st.items).map(x => x.id).filter(x => x !== d.item);
