@@ -17,7 +17,7 @@
  */
 (function (G) {
   "use strict";
-  const VERSION = "2.9.29";
+  const VERSION = "2.9.31";
   const RELAYS = ["wss://relay.primal.net", "wss://relay.damus.io", "wss://offchain.pub", "wss://relay.snort.social", "wss://relay.nostr.net"];
   const KIND = 25050;
   const PIECE = 16000, CHUNK_OPS = 50;
@@ -141,7 +141,7 @@
   if (!S || !S.tid) S = fresh();
   // champs ajoutés en 2.6.0
   S.lay = S.lay || { order: [], groups: [], groupOf: {}, closed: [], first: S.first || (S.todoFirst ? "todo" : "shop"), at: 0 };
-  S.cards = S.cards || { list: [], del: {} }; S.ok = S.ok || []; S.connlog = S.connlog || []; S.handled = S.handled || []; S.notesRead = S.notesRead || {};
+  S.cards = S.cards || { list: [], del: {} }; S.ok = S.ok || []; S.connlog = S.connlog || []; S.handled = S.handled || []; delete S.notesRead;
   // 2.6.8 : couleurs choisies, propres au téléphone et à ses PC ({clé: {c, at}}, c = 0 : aucune)
   S.col = S.col || {};
   // 2.9.11 : listes revenues par une sauvegarde importée (id → date), que le téléphone croit encore supprimées
@@ -373,12 +373,6 @@
     const me = S.ident ? S.ident.name : "";
     return st.questions.flatMap(q => [[q.id, q.item, q.who === me]].concat(q.answers.map(a => [answerKey(q.id, a), q.item, a.who === me])));
   }
-  // note (2.6.4) : pas encore lue = créée ou modifiée par quelqu'un d'autre depuis la dernière ouverture ici
-  const othersEdit = st => Math.max(0, ...Object.entries(st.edits || {}).filter(([d]) => d !== S.ident.dev).map(([, c]) => c));
-  // -1 : remise « non lue » à la main (2.6.7)
-  function noteUnread(st) { const r = S.notesRead[st.id]; return !!st.isNote && (r === -1 || othersEdit(st) > (r || 0)); }
-  function markNoteRead(st) { const c = othersEdit(st), r = S.notesRead[st.id]; if (r !== -1 && (!c || (r || 0) >= c)) return; S.notesRead[st.id] = c; save(); emit(); }
-  function markNoteUnread(st) { S.notesRead[st.id] = -1; save(); emit(); }
   function unread(st) { const s = new Set(S.seen[st.id] || []); return messageKeys(st).filter(k => !k[2] && !s.has(k[0])).map(k => [k[0], k[1]]); }
   function markSeen(st) { const keys = messageKeys(st).map(k => k[0]); const old = S.seen[st.id] || []; if (old.length === keys.length && keys.every(k => old.includes(k))) return; S.seen[st.id] = keys; save(); emit(); }
 
@@ -635,7 +629,7 @@
     }
     S.phoneSeen = Date.now();
     // téléphone 2.6.0 et plus : écran Listes et cartes de fidélité
-    if (m.lay && (m.lay.at || 0) > (S.lay.at || 0)) S.lay = m.lay;
+    if (m.lay && (m.lay.at || 0) > (S.lay.at || 0)) S.lay = m.lay.arch ? m.lay : Object.assign({}, m.lay, { arch: S.lay.arch || [] }); // téléphone d'avant les archives (2.9.31) : on garde celles d'ici
     if (m.cards) mergeCards(m.cards);
     if (m.col) mergeCol(m.col);
     (m.need || []).slice(0, 5).forEach(id => sendPhoto(id));
@@ -771,7 +765,7 @@
 
   G.LU = {
     VERSION, get S() { return S; }, state, on, emit, save, saveNow, start, createList, createNote, setNoteText, deleteList, deleteLocal, removeMember, addItem, editItem,
-    setStatus, deleteItem, setMatch, setPrice, restore, rename, ask, answer, addTicket, deleteTicket, ticketFile, inviteText, unread, markSeen, noteUnread, markNoteRead, markNoteUnread, unlink, arrivals,
+    setStatus, deleteItem, setMatch, setPrice, restore, rename, ask, answer, addTicket, deleteTicket, ticketFile, inviteText, unread, markSeen, unlink, arrivals,
     setStore, broadcastLayout, rememberProduct, conflicts, dismissConflict, keepAlert, cardPut, cardDelete, cardPhoto, setCardPhoto, setLay, logPeers, PALETTE, PALETTE48, WHITE, colKey, colOf, setCol, renameCol,
     peers, relayState, listsChanged, sayHi, renameMe, PRO, isPro, listPro, proLimit, cardsRoom, qrText: () => "listup-pc:" + S.pid + "." + S.pkey,
     set onLinked(f) { onLinked = f; }, set onUnlinked(f) { onUnlinked = f; },

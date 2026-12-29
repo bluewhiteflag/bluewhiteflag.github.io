@@ -7,6 +7,16 @@
 
   // ------------------------------------------------------------ icônes (Material, comme l'appli)
   const P = {
+    // 2.9.31 : mêmes dessins que ui/Fiche.kt
+    ask: "M12 3C7 3 3 6.6 3 11c0 2.4 1.2 4.5 3 6v4l4-2.2c.7.1 1.3.2 2 .2 5 0 9-3.6 9-8s-4-8-9-8zm1 12h-2v-2h2v2zm0-3h-2c0-2.5 2-2.3 2-3.8 0-.6-.4-1-1-1s-1 .4-1 1H9c0-1.7 1.3-3 3-3s3 1.3 3 3c0 1.9-2 2.1-2 3.8z",
+    caladd: "M19 4h-1V2h-2v2H8V2H6v2H5C3.9 4 3 4.9 3 6v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zM11 12h2v2h2v2h-2v2h-2v-2H9v-2h2z",
+    flag: "M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6z",
+    file: "M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z",
+    archive: "M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z",
+    history: "M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z",
+    up2: "M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8z",
+    down2: "M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8z",
+    equal: "M20 9H4v2h16V9zM4 15h16v-2H4v2z",
     pin: "M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z",
     pinoff: "M14 4v5c0 1.12.37 2.16 1 3H9c.65-.86 1-1.9 1-3V4h4m3-2H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3V4h1c.55 0 1-.45 1-1s-.45-1-1-1z",
     fbold: "M15.6 10.79c.97-.67 1.65-1.77 1.65-2.79 0-2.26-1.75-4-4-4H7v14h7.04c2.09 0 3.71-1.7 3.71-3.79 0-1.52-.86-2.82-2.15-3.42zM10 6.5h3c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5h-3v-3zm3.5 9H10v-3h3.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5z",
@@ -256,6 +266,23 @@
     if (g) { l.groupOf[listId] = g; if (!l.groups.includes(g)) l.groups.push(g); } else delete l.groupOf[listId];
     LU.setLay(l);
   }
+  /** 2.9.30 : une note est toujours dans un groupe ; sans groupe enregistré, elle est dans « Principales » (toujours là, en premier). */
+  const MAIN = "Principales";
+  const isMain = g => !g || !g.trim() || ["principales", "main"].includes(g.trim().toLowerCase());
+  const noteGroupOf = id => groupOf(id) || MAIN;
+  const groupLabel = g => g === MAIN ? tr(g) : g;
+  /** Groupes de ces notes : « Principales » (même vide), puis les autres, seulement s'ils ont une note. */
+  const noteGroups = ns => { const used = new Set(ns.map(l => noteGroupOf(l.id))); return [MAIN, ...lay().groups.filter(g => g !== MAIN && used.has(g))]; };
+  /** Range une note dans un groupe ; un groupe qui n'a plus rien disparaît. Le groupe d'arrivée se déplie. */
+  function setNoteGroup(id, g) {
+    const old = noteGroupOf(id); g = (g || "").trim();
+    const to = g !== MAIN && lay().groups.includes(g) ? g : isMain(g) ? null : g;
+    setGroup(id, to);
+    if (old !== MAIN && !Object.values(lay().groupOf).includes(old)) { const l = JSON.parse(JSON.stringify(lay())); l.groups = l.groups.filter(x => x !== old); l.closed = l.closed.filter(x => x !== old); LU.setLay(l); }
+    if (ui.nopen && !ui.nopen.includes(to || MAIN)) ui.nopen = ui.nopen.concat(to || MAIN);
+  }
+  /** Page Notes : groupe touché déplié en haut, les autres repliés dessous ; null : tous dépliés, dans leur ordre. */
+  function openNotes(g) { ui.notes = true; ui.trash = null; ui.page = "lists"; ui.nq = ""; ui.occ = 0; ui.ntop = g; ui.ngroup = g; ui.nopen = g ? [g] : null; saveUi(); window.scrollTo(0, 0); render(); }
   const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
   const longDue = t => { const s = fmtUtc(t, new Date(t).getUTCFullYear() === new Date().getFullYear() ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "long", day: "numeric", month: "long", year: "numeric" }); return capF(s); };
   // 2.8.0 : date courte pour la ligne Demandeur · Responsable · dates · Priorité des fiches larges
@@ -279,8 +306,8 @@
   const lists = () => allLists().filter(l => !(lay().trash || {})[l.id] && kindOn(l.kindKey) && exOk(l));
   const trashedLists = () => allLists().filter(l => (lay().trash || {})[l.id] && kindOn(l.kindKey)).sort((a, b) => lay().trash[b.id] - lay().trash[a.id]);
   // ---------- Corbeille (2.8.0, comme Repo.kt) : listes jetées, éléments jetés, rien n'est effacé sans « Vider »
-  const editLay = f => { const l = JSON.parse(JSON.stringify(lay())); l.trash = l.trash || {}; l.purged = l.purged || []; f(l); LU.setLay(l); };
-  const trashList = id => editLay(l => { l.trash[id] = Date.now(); });
+  const editLay = f => { const l = JSON.parse(JSON.stringify(lay())); l.trash = l.trash || {}; l.purged = l.purged || []; l.arch = l.arch || []; f(l); LU.setLay(l); };
+  const trashList = id => editLay(l => { l.trash[id] = Date.now(); l.arch = l.arch.filter(x => x !== id); });
   const untrashList = id => editLay(l => { delete l.trash[id]; });
   const purgeList = id => { LU.deleteList(id); editLay(l => { delete l.trash[id]; }); };
   function thrown(kind) {
@@ -310,13 +337,15 @@
     if (out == null && trCache.has(core)) out = trCache.get(core);
     if (out == null) {
       out = core;
-      for (const [re, rep] of PATS) { const m = re.exec(core); if (m) { out = rep.replace(/\$(\d)/g, (_, k) => tr(m[+k] || "")); break; } }
+      for (const [re, rep] of PATS) { const m = re.exec(core); if (m) { out = rep.replace(/\$(=?)(\d)/g, (_, r, k) => r ? m[+k] || "" : tr(m[+k] || "")) /* $=1 : nom saisi, jamais traduit */; break; } }
       if (trCache.size > 5000) trCache.clear();
       trCache.set(core, out);
     }
     return m0[1] + out + m0[3];
   }
-  const NOTR = "textarea,input,[contenteditable],.md,.nedit,.ntext,script,style";
+  /** Nom ou texte saisi : affiché tel quel, jamais traduit (2.9.30). */
+  const raw = s => `<span translate="no">${esc(s)}</span>`;
+  const NOTR = "[translate=no],textarea,input,[contenteditable],.md,.nedit,.ntext,script,style";
   function trNode(n) {
     if (lang() !== "en") return;
     if (n.nodeType === 3) { if (n.parentElement && n.parentElement.closest(NOTR)) return; const t = tr(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; return; }
@@ -463,8 +492,10 @@
     if (dragging) { renderPending = true; return; }
     if (!S() || !S().ident) return renderLink();
     if (modal.querySelector(".dlg.chat")) refreshChat();
+    // 2.9.31 : image ou document arrivé pendant qu'une note ou une fiche est ouverte
+    const open = modal.querySelector(".dlg"); if (open && open.refresh) open.refresh();
     const ls = lists();
-    if (!ls.some(l => l.id === ui.cur)) ui.cur = (ls.find(l => !l.isNote) || ls[0] || {}).id || null;
+    if (!ls.some(l => l.id === ui.cur)) ui.cur = (ls.find(l => !l.isNote && !isArch(l.id)) || ls.find(l => !l.isNote) || ls[0] || {}).id || null;
     // une note s'ouvre en fiche (fenêtre) : au centre, la page Notes, sauf pour la partager
     if (!ui.notes && curList() && curList().isNote && ui.tab !== "share") ui.notes = true;
     const st = ui.notes || (ui.page && ui.page !== "lists") ? null : curList();
@@ -477,7 +508,7 @@
     if (ui.page === "cards" && !cardsOn()) ui.page = "lists";
     const page = ui.page || "lists";
     const as0 = app.querySelector("aside"), asY = as0 ? as0.scrollTop : 0;
-    app.innerHTML = `<div class="shell">${sidebar(ls, st)}<main>${page === "cards" ? `<div id="wallet" class="wpage"></div>` : page === "msg" ? msgPage(ls) : ui.trash ? thrownView(ui.trash)
+    app.innerHTML = `<div class="shell">${sidebar(ls, st)}<main>${page === "cards" ? `<div id="wallet" class="wpage"></div>` : page === "msg" ? msgPage(ls) : page === "arch" ? archView() : ui.trash ? thrownView(ui.trash)
       : ui.notes ? notesView(ls) : st ? mainView(st) : `<div class="empty">Aucune liste. Créez-en une avec le bouton +, ou attendez celles du téléphone.</div>`}</main></div>`;
     if (page === "cards") drawWallet();
     if (page === "msg") app.querySelectorAll(".mform input").forEach(capInput);
@@ -526,26 +557,33 @@
       const n = LU.unread(l).length, logo = !l.isTodo && findStore(l.store);
       return `<div class="lrow ${st && l.id === st.id ? "on" : ""} ${flash.has(l.id) ? "flash" : ""}" draggable="true" data-list="${l.id}" data-act="open" data-id="${l.id}"${tintSt(listTint(l))}>
         <span class="lic ${logo ? "w" : ""}">${logo ? storeLogo(l.store, 28) : ic(KINDS.find(k => k[0] === l.kindKey)[1], BLUE, 20)}</span>
-        <span class="nm"><b>${esc(displayName(l))}</b><small>${!l.isTodo && l.store ? storePill(l.store) + " " : ""}${esc(l.isTodo ? leftFor(l) : `${l.items.filter(x => x.status === "todo").length} à prendre · ${l.members.filter(m => m.active).map(m => m.name).join(", ")}`)}</small></span>
+        <span class="nm"><b>${raw(displayName(l))}</b><small>${!l.isTodo && l.store ? storePill(l.store) + " " : ""}${esc(l.isTodo ? leftFor(l) : `${l.items.filter(x => x.status === "todo").length} à prendre · ${l.members.filter(m => m.active).map(m => m.name).join(", ")}`)}</small></span>
         ${n ? `<span class="dot" title="${n} message(s) non lu(s)"></span>` : ""}
         <button class="more" data-act="listmenu" data-id="${l.id}" aria-label="Gérer ${esc(displayName(l))}">${ic("more", "#5d6680", 20)}</button></div>`;
     };
+    const nrow = l => { const nm = esc(displayName(l) || tr("Sans titre")); return `<div class="lrow nn ${flash.has(l.id) ? "flash" : ""}" draggable="true" data-list="${l.id}" data-act="opennote" data-id="${l.id}"${tintSt(listTint(l))}><span class="lic">${ic("note", BLUE, 20)}</span>
+        <span class="nm"><b>${isLocked(l.id) ? `<span class="nlock" title="Note verrouillée">${ic("lock", BLUE, 16)}</span>` : ""}<span translate="no">${nm}</span></b><small>${esc(isLocked(l.id) ? "Note verrouillée" : noteBorn(l))}</small></span>
+        <button class="more" data-act="notemenu" data-id="${l.id}" aria-label="Gérer ${nm}">${ic("more", "#5d6680", 20)}</button></div>`; };
     for (const kind of order) {
-      const of = all.filter(l => l.kindKey === kind);
+      const of = all.filter(l => l.kindKey === kind && !(kind === "shop" && isArch(l.id)));
       const K = KINDS.find(k => k[0] === kind), open = openKinds().includes(kind);
-      // 2.6.6 : la section Notes n'est qu'une ligne « Notes : N » ; un clic ouvre la page Notes au centre
+      // 2.9.30 : un seul groupe de notes : ses notes ici ; sinon une ligne par groupe, qui ouvre la page Notes sur lui
       if (kind === "note") {
         if (!of.length && fk !== "note") continue;
         html += foldSec("fold-kind", kind, K[1], K[2], of.length, open, secMenu(kind));
         if (!open) continue;
-        const u = of.filter(l => LU.noteUnread(l)).length;
-        // 2.7.4 : étiquette Notes présentée comme les listes (icône alignée), menu ⋮ Couleur ; sa couleur ne colore qu'elle
-        html += `<div class="lrow ${ui.notes ? "on" : ""}" data-act="notes" role="button" tabindex="0" title="Voir toutes les notes"${tintSt(LU.colOf(LU.colKey.section("note")))}><span class="lic">${ic("note", BLUE, 20)}</span>
-          <span class="nm"><b>Notes</b><small${u ? ' style="color:#d93025;font-weight:600"' : ""}>${of.length} note${of.length > 1 ? "s" : ""}${u ? ` · ${u} à lire` : ""}</small></span>
-          <button class="more" data-act="notesmenu" aria-label="Gérer l’étiquette Notes">${ic("more", "#5d6680", 20)}</button></div>`;
+        const gs = noteGroups(of);
+        if (!of.length) html += `<div class="tempty">Aucune note.</div>`;
+        else if (gs.length === 1) html += of.map(nrow).join("");
+        else for (const g of gs) {
+          const n = of.filter(l => noteGroupOf(l.id) === g).length;
+          html += `<div class="ngrp" data-grp="${esc(g)}" data-kind="note"><div class="gh lrow ${ui.notes && ui.ngroup === g ? "on" : ""}" ${g === MAIN ? "" : `draggable="true" data-grpdrag="${esc(g)}"`} data-act="notegrp" data-v="${esc(g)}" role="button" tabindex="0"${tintSt(LU.colOf(LU.colKey.group(g)) || LU.colOf(LU.colKey.section("note")))}><span class="lic">${ic("folder", BLUE, 20)}</span>
+            <span class="nm"><b>${raw(groupLabel(g))}</b><small>${n} note${n > 1 ? "s" : ""}</small></span>
+            <button class="more" data-act="grpmenu" data-v="${esc(g)}" data-k="note" aria-label="Gérer le groupe ${esc(groupLabel(g))}">${ic("more", "#5d6680", 20)}</button></div></div>`;
+        }
         continue;
       }
-      if (!of.length && kind !== fk) continue;
+      if (!of.length && kind !== fk && !(kind === "shop" && archives().length)) continue;
       html += foldSec("fold-kind", kind, K[1], K[2], of.length, open, secMenu(kind));
       if (!open) continue;
       if (!of.length) html += `<div class="tempty">Aucune liste.</div>`;
@@ -564,7 +602,7 @@
     html += foldSec("fold-trash", "", "del", "Corbeille", tn, tOpen, `<button class="more secmore" data-act="trashmenu" aria-label="Gérer la section Corbeille">${ic("moreh", BLUE, 22)}</button>`);
     if (tOpen) {
       html += th.map(([k, n]) => `<div class="lrow trow ${ui.trash === k ? "on" : ""}" data-act="thrown" data-v="${k}" role="button" tabindex="0"${tst}><span class="lic">${ic(KINDS.find(x => x[0] === k)[1], "#7a839a", 20)}</span><span class="nm"><b>${THROWN[k]}</b></span><span class="tn">${n}</span></div>`).join("");
-      html += tl.map(l => `<div class="lrow trow"${tst}><span class="lic">${ic(KINDS.find(k => k[0] === l.kindKey)[1], "#7a839a", 20)}</span><span class="nm"><span class="tl">${esc(displayName(l))}</span></span>
+      html += tl.map(l => `<div class="lrow trow"${tst}><span class="lic">${ic(KINDS.find(k => k[0] === l.kindKey)[1], "#7a839a", 20)}</span><span class="nm"><span class="tl">${raw(displayName(l))}</span></span>
       <button class="more" data-act="untrash" data-id="${l.id}" aria-label="Restaurer « ${esc(displayName(l))} »" title="Restaurer">${ic("undo", BLUE, 20)}</button><button class="more" data-act="purgelist" data-id="${l.id}" aria-label="Effacer « ${esc(displayName(l))} » définitivement" title="Effacer définitivement">${ic("x", "#b42318", 20)}</button></div>`).join("");
       if (!tn) html += `<div class="tempty">La corbeille est vide.</div>`;
     }
@@ -581,7 +619,7 @@
   /** Couleur claire (blanc, pastels) : texte foncé par-dessus. */
   const lightC = c => { const n = Number(c) % 0x1000000; return 0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255) > 200; };
   const itemTint = (st, x) => LU.colOf(LU.colKey.item(st.id, x.id)) || (!st.isTodo && LU.colOf(LU.colKey.cat(categoryOf(x)))) || null;
-  const listTint = l => LU.colOf(LU.colKey.list(l.id)) || (groupOf(l.id) && LU.colOf(LU.colKey.group(groupOf(l.id)))) || (l.isNote ? null : LU.colOf(LU.colKey.section(l.kindKey))) || null;
+  const listTint = l => LU.colOf(LU.colKey.list(l.id)) || ((l.isNote || groupOf(l.id)) && LU.colOf(LU.colKey.group(l.isNote ? noteGroupOf(l.id) : groupOf(l.id)))) || (l.isNote ? null : LU.colOf(LU.colKey.section(l.kindKey))) || null;
   const RAINBOW = "conic-gradient(#e03131,#fab005,#2f9e44,#1c7ed6,#9c36b5,#e03131)";
   const swatch = c => c ? (isWhite(c) ? "#fff;box-shadow:inset 0 0 0 1.5px #D5DAE5" : hexC(c)) : RAINBOW;
   const colorBtn = c => `<button class="colbtn" data-x="color" aria-label="Couleur" title="Couleur"><i style="background:${swatch(c)}"></i></button>`;
@@ -618,15 +656,15 @@
 
   function mainView(st) {
     // note : seulement son partage ici (la note elle-même s'ouvre en fiche)
-    if (st.isNote) return `<header class="top"><div class="t"><b>${esc(displayName(st))}</b><small>Partager la note</small></div><span class="grow"></span><button class="btn-line" data-act="notes">Retour aux notes</button>${isShared(st) ? chatBtn(st) : msgsBtn(lists(), false, BLUE)}</header>` + shareView(st);
+    if (st.isNote) return `<header class="top"><div class="t"><b>${raw(displayName(st))}</b><small>Partager la note</small></div><span class="grow"></span><button class="btn-line" data-act="notes">Retour aux notes</button>${isShared(st) ? chatBtn(st) : msgsBtn(lists(), false, BLUE)}</header>` + shareView(st);
     const todo = st.isTodo;
     // To do / Action liste : pas d'onglet Reportés (reporter = changer date et priorité), les anciens reportés restent à faire
     if (todo && ui.tab === "later") ui.tab = "shop";
     const counts = { shop: st.items.filter(x => x.status === "todo" || (todo && x.status === "later")).length, later: st.items.filter(x => x.status === "later").length, cart: st.items.filter(x => x.status === "cart").length };
     const cs = !todo && cardsOn() && ["shop", "later", "cart"].includes(ui.tab) ? cardsFor(st.store) : [];
-    let html = `<header class="top"><div class="t"><b>${esc(displayName(st))}</b><small>${!todo && st.store ? storePill(st.store) + " " : ""}${tabLabel(ui.tab, todo)}</small></div>
+    let html = `<header class="top"><div class="t"><b>${raw(displayName(st))}</b><small>${!todo && st.store ? storePill(st.store) + " " : ""}${tabLabel(ui.tab, todo)}</small></div>
       ${cs.length ? `<button class="icon-btn cardbtn ${lightC(cs[0].color) ? "lightc" : ""}" style="background:${cardColor(cs[0])}" data-act="showcard" aria-label="Carte ${esc(st.store)}">${ic("card", lightC(cs[0].color) ? "#1b1f2a" : "#fff")}</button>` : ""}
-      <nav class="tabs">${TABS.filter(([k]) => !(todo && k === "later")).map(([k]) => `<button class="${ui.tab === k ? "on" : ""}" data-act="tab" data-v="${k}" title="${tabLabel(k, todo)}" aria-label="${tabLabel(k, todo)}">${ic(k, ui.tab === k ? BLUE : "#5b6276")}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}</button>`).join("")}</nav>
+      <nav class="tabs">${TABS.filter(([k]) => !(todo && k === "later")).map(([k]) => `<button class="${ui.tab === k ? "on" : ""}" data-act="tab" data-v="${k}" title="${tabLabel(k, todo)}" aria-label="${tabLabel(k, todo)}">${ic(k, ui.tab === k ? BLUE : "#5b6276")}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}</button>`).join("")}${todo ? `<button class="plus" data-act="add" title="Ajouter" aria-label="Ajouter">+</button>` : ""}</nav>
       ${todo && (ui.tab === "shop" || ui.tab === "cart") ? topCounter(counts[ui.tab], ui.tab === "shop" ? "à faire" : counts.cart > 1 ? "faits" : "fait") : ""}
       ${isShared(st) ? chatBtn(st) : msgsBtn(lists(), false, BLUE)}</header>`;
     if (ui.tab === "share") return html + shareView(st);
@@ -659,7 +697,7 @@
   function row(x, st, status, hl, extra, due, price) {
     return `<div class="row ${hl.has(x.id) ? "hl" : ""} ${x.id === focusId ? "focus" : ""}" draggable="true" data-item="${x.id}"${due != null ? ` data-due="${due}"` : ""}${tintSt(itemTint(st, x))}>
       <div class="handle" title="Glisser pour déplacer">${hl.has(x.id) ? `<span class="dot"></span>` : ""}${ic("drag", "#9aa3b5", 22)}</div>${warnBtn(x, st)}${photoBadge(x, st)}
-      <div class="txt" data-act="edit" data-id="${x.id}"><b>${esc(x.name)}${x.code && !st.isTodo ? `<i class="scanned" role="img" aria-label="déjà scanné" title="déjà scanné">${bcLogo(18)}</i>` : ""}</b>${extra}</div>${price != null ? `<span class="lprice">${money(price)}</span>` : ""}${buttons(x, st, status)}</div>`;
+      <div class="txt" data-act="edit" data-id="${x.id}"><b>${raw(x.name)}${x.code && !st.isTodo ? `<i class="scanned" role="img" aria-label="déjà scanné" title="déjà scanné">${bcLogo(18)}</i>` : ""}</b>${extra}</div>${price != null ? `<span class="lprice">${money(price)}</span>` : ""}${buttons(x, st, status)}</div>`;
   }
   const hourOf = t => new Date(t).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" });
   const localDay = t => new Date(t).toLocaleDateString(LOC(), { day: "2-digit", month: "2-digit" });
@@ -745,11 +783,10 @@
     const n = rows.length;
     // le compteur est dans la barre du haut (2.6.2) ; seuls les anciens « reportés » le gardent ici
     const label = status === "later" ? `<b>${n}</b> ${n > 1 ? "reportés" : "reporté"}` : "";
-    // 2.8.6 : sur PC, tous les tris sur une seule ligne (le téléphone garde 2 lignes, écran étroit)
-    const sl = [["req", "Demandeur"], ...(st.isAction ? [["asked", "Demande"]] : []), ["person", "Responsable"], ["date", "Échéance"], ["prio", "Priorité"]];
-    const lines = [sl];
-    const sorts = `<div class="sorts">${lines.map(line => `<div class="sline">${line.map(([k, l]) => `<button class="${so.k === k ? "on" : ""}" data-act="sort" data-v="${k}">${l}${so.k === k ? (so.asc ? " ↓" : " ↑") : ""}</button>`).join("")}</div>`).join("")}</div>`;
-    let html = countBar(n, label, [], sorts + (status === "todo" ? `<button class="btn-grad tall right" data-act="add">+ Ajouter</button>` : ""));
+    // 2.9.31 : tris en icônes sur une ligne, comme le téléphone ; seul le tri choisi montre son nom et son sens
+    const sl = [["req", "Demandeur", "ask"], ...(st.isAction ? [["asked", "Demande", "caladd"]] : []), ["person", "Responsable", "person"], ["date", "Échéance", "cal"], ["prio", "Priorité", "flag"]];
+    const sorts = `<div class="sorts">${sl.map(([k, l, i]) => { const on = so.k === k; return `<button class="${on ? "on" : ""}" data-act="sort" data-v="${k}" title="Trier par ${l}" aria-label="Trier par ${l}">${ic(i, on ? "#fff" : "#5b6276", 20)}${on ? `<span>${l}${so.asc ? " ↓" : " ↑"}</span>` : ""}</button>`; }).join("")}</div>`;
+    let html = countBar(n, label, [], sorts);
     if (!n) return html + `<div class="empty">${status === "todo" ? "Rien à faire." : status === "later" ? "Rien de reporté." : "Rien de fait pour l’instant."}</div>`;
     html += `<div class="grid">`;
     for (const [t, xs] of groups) {
@@ -907,25 +944,26 @@
   function around(t, q) { t = String(t || ""); if (!q) return t; const k = fold(t).indexOf(fold(q)); if (k <= 70) return t; const sp = t.lastIndexOf(" ", k - 30); return "…" + t.slice(sp < 0 ? k - 30 : sp + 1); }
   const noteBorn = l => l.createdAt ? `Créée le ${new Intl.DateTimeFormat(LOC(), { day: "numeric", month: "long", year: "numeric" }).format(new Date(l.createdAt))}${l.createdBy ? " par " + l.createdBy : ""}` : "";
   function noteCard(l, q, cur) {
-    const u = LU.noteUnread(l), nm = displayName(l) || "Sans titre";
+    const nm = displayName(l) || "Sans titre";
     // texte montré autour de l'occurrence en cours, sinon autour de la première
     const [ex, sh] = cur && !cur.title ? aroundAt(l.text, cur.at) : [around(l.text, q), null], exCur = sh === null || !cur ? -1 : cur.at - sh;
     const tCur = cur && cur.title ? cur.at : -1, cc = cur ? " cur" : "";
     // note verrouillée (2.7.4) : cadenas devant le titre, texte caché
     const lk = isLocked(l.id), pad = lk ? `<span class="nlock" title="Note verrouillée">${ic("lock", BLUE, 16)}</span>` : "";
-    if (!ui.noteCards) return `<div class="ncard thin ${u ? "u" : ""}${cc}" draggable="true" data-list="${l.id}"${tintSt(listTint(l))}><div class="handle">${ic("drag", "#9aa3b5", 22)}</div>
-      <div class="ntx" data-act="opennote" data-id="${l.id}"><b>${pad}${marked(nm, q, tCur)}</b>${!lk && q && !fold(nm).includes(fold(q)) ? `<small>${marked(MD.plain(ex.split("\n")[0]).slice(0, 80), q, -1)}</small>` : ""}</div>
+    if (!ui.noteCards) return `<div class="ncard thin${cc} ${flash.has(l.id) ? "flash" : ""}" draggable="true" data-list="${l.id}"${tintSt(listTint(l))}><div class="handle">${ic("drag", "#9aa3b5", 22)}</div>
+      <div class="ntx" data-act="opennote" data-id="${l.id}"><b>${pad}<span translate="no">${marked(nm, q, tCur)}</span></b>${!lk && q && !fold(nm).includes(fold(q)) ? `<small>${marked(MD.plain(ex.split("\n")[0]).slice(0, 80), q, -1)}</small>` : ""}</div>
       <button class="more" data-act="notemenu" data-id="${l.id}" aria-label="Gérer ${esc(nm)}">${ic("more", "#5d6680", 20)}</button></div>`;
-    return `<div class="ncard ${u ? "u" : ""}${cc}" draggable="true" data-list="${l.id}"${tintSt(listTint(l))}><div class="handle">${ic("drag", "#9aa3b5", 22)}</div>
-      <div class="ntx" data-act="opennote" data-id="${l.id}"><b>${pad}${marked(nm, q, tCur)}</b><small>${esc(noteBorn(l))}</small><span>${lk ? "Note verrouillée" : mdHtml(ex, q, exCur)}</span></div>
+    return `<div class="ncard${cc} ${flash.has(l.id) ? "flash" : ""}" draggable="true" data-list="${l.id}"${tintSt(listTint(l))}><div class="handle">${ic("drag", "#9aa3b5", 22)}</div>
+      <div class="ntx" data-act="opennote" data-id="${l.id}"><b>${pad}<span translate="no">${marked(nm, q, tCur)}</span></b><small>${esc(noteBorn(l))}</small><span>${lk ? "Note verrouillée" : mdHtml(ex, q, exCur)}</span></div>
       <button class="more" data-act="notemenu" data-id="${l.id}" aria-label="Gérer ${esc(nm)}">${ic("more", "#5d6680", 20)}</button></div>`;
   }
   function notesBody(ls) {
-    const q = (ui.nq || "").trim(), L = lay();
+    const q = (ui.nq || "").trim();
     const all = arranged(ls).filter(l => l.isNote);
     const of = all.filter(l => noteHit(l, q));
-    // occurrences dans l'ordre affiché : sans groupe d'abord, puis les groupes
-    const shown = [...of.filter(l => !groupOf(l.id)), ...L.groups.flatMap(g => of.filter(l => groupOf(l.id) === g))];
+    // 2.9.30 : le groupe touché en haut, puis « Principales » et les autres ; un seul groupe : pas d'étiquette
+    const gs = noteGroups(all).sort((a, b) => (b === ui.ntop) - (a === ui.ntop)), flat = gs.length === 1;
+    const shown = gs.flatMap(g => of.filter(l => noteGroupOf(l.id) === g));
     const occs = q ? shown.flatMap(l => occurrences(l, q)) : [];
     ui.occN = occs.length; ui.occ = occs.length ? Math.min(ui.occ || 0, occs.length - 1) : 0;
     const cur = occs[ui.occ];
@@ -934,20 +972,20 @@
     ui.occHtml = occs.length ? `<div class="occbar"><span><b>${ui.occ + 1}</b> / ${occs.length} · dans ${inN} note${inN > 1 ? "s" : ""}</span><button data-act="occ" data-v="-1" aria-label="Occurrence précédente" title="Précédente (Maj + Entrée)">${ic("up", BLUE, 22)}</button><button data-act="occ" data-v="1" aria-label="Occurrence suivante" title="Suivante (Entrée)">${ic("down", BLUE, 22)}</button></div>` : "";
     let html = q && !occs.length ? `<div class="found">Aucune note ne contient « ${esc(q)} »</div>` : "";
     const grid = a => a.length ? `<div class="ngrid ${ui.noteCards ? "" : "thin"}">${a.map(l => noteCard(l, q, cur && cur.note === l.id ? cur : null)).join("")}</div>` : "";
-    html += grid(of.filter(l => !groupOf(l.id)));
-    for (const g of L.groups.filter(g => of.some(l => groupOf(l.id) === g))) {
-      const inside = of.filter(l => groupOf(l.id) === g), shut = !q && L.closed.includes(g), nu = inside.filter(l => LU.noteUnread(l)).length;
-      html += `<div class="grp" data-grp="${esc(g)}"><div class="gh" draggable="true" data-grpdrag="${esc(g)}"><span class="gt" data-act="fold-grp" data-v="${esc(g)}">${ic("folder", BLUE, 18)}<b>${esc(g)} · ${inside.length}${nu ? ` <span class="red">· ${nu} à lire</span>` : ""}</b>${ic(shut ? "right" : "down", BLUE, 20)}</span>
-        <button class="more" data-act="grpmenu" data-v="${esc(g)}" aria-label="Gérer le groupe ${esc(g)}">${ic("moreh", BLUE, 22)}</button></div>${shut ? "" : `<div class="gin">${grid(inside)}</div>`}</div>`;
+    if (flat) html += grid(shown);
+    else for (const g of gs) {
+      const inside = of.filter(l => noteGroupOf(l.id) === g), shut = !q && !!ui.nopen && !ui.nopen.includes(g);
+      if (q && !inside.length) continue;
+      html += `<div class="grp" data-grp="${esc(g)}" data-kind="note"><div class="gh" ${g === MAIN || g === ui.ntop ? "" : `draggable="true" data-grpdrag="${esc(g)}"`}><span class="gt" data-act="fold-ngrp" data-v="${esc(g)}">${ic("folder", BLUE, 18)}<b translate="no">${esc(groupLabel(g))} · ${inside.length}</b>${ic(shut ? "right" : "down", BLUE, 20)}</span>
+        <button class="more" data-act="grpmenu" data-v="${esc(g)}" data-k="note" aria-label="Gérer le groupe ${esc(groupLabel(g))}">${ic("moreh", BLUE, 22)}</button></div>${shut ? "" : `<div class="gin">${grid(inside)}</div>`}</div>`;
     }
     if (!of.length && !q) html += `<div class="empty">Aucune note. Touchez + pour en créer une.</div>`;
     return html;
   }
   function notesView(ls) {
-    const n = ls.filter(l => l.isNote && LU.noteUnread(l)).length;
     const body = notesBody(ls);
     // 2.9.29 : plus de tris ; recherche, choix de vue et + dans une barre en bas
-    return `<header class="top"><div class="t"><b>Notes</b><small>Toutes les notes</small></div><span class="grow"></span>${topCounter(n, "à lire")}${msgsBtn(ls, false, BLUE)}</header>
+    return `<header class="top"><div class="t"><b>Notes</b><small>Toutes les notes</small></div><span class="grow"></span>${msgsBtn(ls, false, BLUE)}</header>
       <div id="notesbody">${body}</div>
       <div class="nfoot"><div id="occ">${ui.occHtml}</div><div class="lbar"><label class="nsearch">${ic("search", BLUE, 22)}<input id="nq" type="search" placeholder="Chercher" value="${esc(ui.nq || "")}" autocomplete="off">${ui.nq ? `<button class="icon-del" data-act="nqclear" aria-label="Effacer la recherche">${ic("x", "#4a5370", 22)}</button>` : ""}</label>
         <div class="seg nview">${[["cards", "vcards", "Notes en cartes"], ["lines", "vlines", "Titres seuls"]].map(([k, i, t]) => `<button class="${(k === "cards") === !!ui.noteCards ? "on" : ""}" data-act="noteview" data-v="${k}" title="${t}" aria-label="${t}">${ic(i, (k === "cards") === !!ui.noteCards ? "#fff" : BLUE, 22)}</button>`).join("")}</div><button class="plus" data-act="newnote" title="Nouvelle note" aria-label="Nouvelle note">+</button></div></div>`;
@@ -997,7 +1035,8 @@
     return out + (edit && t.endsWith("\n") ? "<br>" : "");
   }
   /** Éditeur de note mis en forme : div modifiable + barre de mise en forme (2.7.9). */
-  function noteEditor(el, text, q0) {
+  function noteEditor(el, text, q0, onImage) {
+    const box = el.closest(".nscroll") || el; // 2.9.31 : dans une note, les images défilent avec le texte
     let t = text || "", q = q0 || "", undo = [], redo = [], composing = false, onHist = () => {};
     // retour arrière / retour avant (2.7.12) : boutons ↶ ↷ en haut de la note + Ctrl+Z / Ctrl+Y
     const push = () => { undo.push([t, ...getSel()]); if (undo.length > 200) undo.shift(); redo = []; lastIn = 0; onHist(); };
@@ -1008,9 +1047,9 @@
       const sl = getSelection(); if (!sl.rangeCount || !el.contains(sl.focusNode)) return;
       const r = sl.getRangeAt(0).cloneRange(); r.collapse(false);
       let b = r.getBoundingClientRect(); if (!b.height) { const n = sl.focusNode.nodeType === 1 ? sl.focusNode : sl.focusNode.parentElement; b = n.getBoundingClientRect(); }
-      const p = el.getBoundingClientRect(), lh = parseFloat(getComputedStyle(el).lineHeight) || 24;
-      if (b.bottom + 2 * lh > p.bottom) el.scrollTop += b.bottom + 2 * lh - p.bottom;
-      else if (b.top < p.top) el.scrollTop -= p.top - b.top;
+      const p = box.getBoundingClientRect(), lh = parseFloat(getComputedStyle(el).lineHeight) || 24;
+      if (b.bottom + 2 * lh > p.bottom) box.scrollTop += b.bottom + 2 * lh - p.bottom;
+      else if (b.top < p.top) box.scrollTop -= p.top - b.top;
     }
     el.contentEditable = "plaintext-only";
     if (el.contentEditable !== "plaintext-only") el.contentEditable = "true";
@@ -1020,7 +1059,7 @@
     function select(s, e, scroll) {
       el.focus(); const r = document.createRange(), [a, ao] = point(s), [b, bo] = point(e); r.setStart(a, ao); r.setEnd(b, bo);
       const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r);
-      if (scroll) { const box = r.getBoundingClientRect(), pb = el.getBoundingClientRect(); el.scrollTop += box.top - pb.top - el.clientHeight / 2; }
+      if (scroll) { const at = r.getBoundingClientRect(), pb = box.getBoundingClientRect(); box.scrollTop += at.top - pb.top - box.clientHeight / 2; }
     }
     function draw(s, e) { el.innerHTML = mdSpans(t, q, -1, true); el.classList.toggle("empty", !t); if (s != null) select(s, e); lit(); }
     let onNow = {}, os = 0; // [os] : curseur ou début de sélection avant la frappe
@@ -1048,7 +1087,7 @@
       ["hl", "fhl", "Surligner"], ["a", "flink", "Lien"], ["clear", "fclear", "Effacer la mise en forme"]];
     const bar = document.createElement("div"); bar.className = "fwrap";
     const CNAMES = ["Noir", "Rouge", "Orange", "Vert", "Bleu", "Violet", "Rose", "Gris"];
-    bar.innerHTML = `<div class="fbar">` + BTN.map(b => b && b[0] === "col" ? `<button type="button" data-col="1" title="Couleur du texte" aria-label="Couleur du texte" aria-haspopup="true"><span class="fdot"></span></button>` : b ? `<button type="button" data-f="1" data-k="${b[0]}" title="${b[2]}" aria-label="${b[2]}">${ic(b[1], BLUE, 20)}</button>` : `<i class="sep"></i>`).join("") + `<span class="kb">Ctrl+B · Ctrl+I · Ctrl+U</span></div>
+    bar.innerHTML = `<div class="fbar">` + BTN.map(b => b && b[0] === "col" ? `<button type="button" data-col="1" title="Couleur du texte" aria-label="Couleur du texte" aria-haspopup="true"><span class="fdot"></span></button>` : b ? `<button type="button" data-f="1" data-k="${b[0]}" title="${b[2]}" aria-label="${b[2]}">${ic(b[1], BLUE, 20)}</button>` : `<i class="sep"></i>`).join("") + `<span class="kb">Ctrl+B · Ctrl+I · Ctrl+U</span></div>${onImage ? `<button type="button" class="fimg" data-img="1" title="Ajouter une image" aria-label="Ajouter une image">${ic("img", BLUE, 20)}</button>` : ""}
       <div class="fpal" role="group" aria-label="Couleur du texte" hidden>${["", ...Object.keys(MD.COLORS)].map((c, i) => `<button type="button" data-c="${c}" title="${CNAMES[i]}" aria-label="${CNAMES[i]}"><span style="background:${MD.COLORS[c] || "#1b1f2a"}"></span></button>`).join("")}</div>`;
     const pal = bar.querySelector(".fpal"), dotB = bar.querySelector("[data-col]");
     // 2.9.29 : la rangée des couleurs se referme après 3 s sans action, sauf souris dessus
@@ -1088,6 +1127,7 @@
     }
     bar.addEventListener("mousedown", e => { if (e.target.closest("button")) e.preventDefault(); });
     bar.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.img) { palette(false); onImage(); return; }
       if (b.dataset.col) { palette(pal.hidden); return; }
       palette(false);
       if (b.dataset.c !== undefined) { const [s, en] = getSel(); apply(MD.setColor(t, s, en, b.dataset.c)); } else act(b.dataset.k); });
@@ -1147,7 +1187,8 @@
   /** Page d'écriture d'une note (2.6.6) : titre et texte modifiables directement, Valider en haut à droite ; la croix annule. id null : nouvelle note. */
   function noteDialog(id) {
     const L = id && S().lists[id], st = L ? LU.state(L) : null;
-    if (st) LU.markNoteRead(st);
+    // 2.9.30 : une nouvelle note va dans le groupe ouvert de la page Notes, sinon dans « Principales »
+    const into = ui.notes && lay().groups.includes(ui.ngroup) ? ui.ngroup : null;
     const shared = st && isShared(st), nu = shared ? LU.unread(st).length : lists().reduce((a, l) => a + LU.unread(l).length, 0);
     // recherche en cours sur la page Notes : barre ▲ ▼ pour aller d'une occurrence à l'autre dans le texte (2.6.7)
     const nq = (ui.nq || "").trim(), nhits = st && nq ? hitsIn(st.text, nq) : [];
@@ -1156,11 +1197,11 @@
       ${nhits.length ? `<div class="occbar"><span id="nocc"></span><button data-x="oprev" aria-label="Occurrence précédente">${ic("up", BLUE, 22)}</button><button data-x="onext" aria-label="Occurrence suivante">${ic("down", BLUE, 22)}</button><button data-x="oclear" aria-label="Effacer la recherche">${ic("x", "#4a5370", 20)}</button></div>` : ""}
       <textarea id="nm" class="ntitle" rows="1" placeholder="Titre" maxlength="120" autocomplete="off">${esc(st ? displayName(st) : "")}</textarea>
       <div class="born">${esc(st ? noteBorn(st) : noteBorn({ createdAt: Date.now(), createdBy: S().ident.name }))}</div>
-      <div id="txt" class="ntext" spellcheck="true" data-ph="Écrire la note…"></div>`);
+      <div class="nscroll"><div class="nimgs" id="nimgs"></div><div id="txt" class="ntext" spellcheck="true" data-ph="Écrire la note…"></div></div><input type="file" id="nimf" accept="image/*" multiple hidden>`);
     d.classList.add("notedlg", "notesheet");
     capInput(d.querySelector("#nm"));
     // mise en forme (2.7.9, option A) : ligne fixe sous le haut de la feuille ; le texte reste du Markdown léger
-    const ed = noteEditor(d.querySelector("#txt"), st ? st.text : "", nq);
+    const ed = noteEditor(d.querySelector("#txt"), st ? st.text : "", nq, () => d.querySelector("#nimf").click());
     d.querySelector(".dh").insertAdjacentElement("afterend", ed.bar);
     // ↶ ↷ en haut de la note (2.7.12, choix), grisés quand il n'y a rien à défaire / refaire
     ed.onHist((u, r) => { d.querySelector('[data-x="undo"]').disabled = !u; d.querySelector('[data-x="redo"]').disabled = !r; });
@@ -1177,6 +1218,23 @@
       ed.select(k, k + nq.length, true);
     };
     if (nhits.length) setTimeout(showHit, 250);
+    // 2.9.31 : images de la note, au-dessus du texte ; nouvelle note encore vide : elle est créée pour porter l'image
+    const nowSt = () => { const L = noteId && S().lists[noteId]; return L ? LU.state(L) : null; };
+    let shownImgs = "";
+    async function drawImgs() {
+      const s = nowSt(), ts = s ? noteImages(s) : [], xs = await Promise.all(ts.map(t => imageOf(s, t).then(r => [t, r])));
+      const key = xs.map(([t, r]) => t.id + !!r).join(); if (key === shownImgs || !d.isConnected) return; shownImgs = key;
+      const tall = ([, r]) => !!r && r.h > r.w;
+      d.querySelector("#nimgs").innerHTML = imageRows(xs, tall).map(row => `<div class="nir ${tall(row[0]) ? "half" : ""}">${row.map(([t, r]) => `<button data-img-id="${t.id}" aria-label="Ouvrir en grand" title="Ouvrir en grand" ${r ? "" : "disabled"}>${r ? `<img src="${r.url}" alt="Image" width="${r.w}" height="${r.h}">` : "…"}</button>`).join("")}</div>`).join("");
+    }
+    d.refresh = drawImgs; setTimeout(drawImgs, 0);
+    d.querySelector("#nimgs").addEventListener("click", e => { const b = e.target.closest("[data-img-id]"), s = nowSt(), t = b && s && s.tickets.find(t => t.id === b.dataset.imgId); if (t) imageViewer(s, t); });
+    d.querySelector("#nimf").addEventListener("change", async e => {
+      const fs = [...e.target.files]; e.target.value = ""; persist();
+      if (!noteId) { noteId = LU.createNote("", ""); if (into && into !== MAIN) setNoteGroup(noteId, into); }
+      for (const f of fs) { try { await LU.addTicket(noteId, await smallImage(f)); } catch { toast(`« ${f.name} » : image illisible.`); } }
+      drawImgs();
+    });
     d.addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.x === "cancel") { persist(); close(); render(); }
@@ -1189,14 +1247,18 @@
     });
     // 2.8.6 : comme la Description, plus de coche : enregistrement au fur et à mesure et à la fermeture
     let noteId = st ? st.id : null, saved = [st ? st.name : "", st ? st.text : ""], timer = 0;
+    const first = x => MD.plain(x.trim()).split("\n")[0].trim().replace(/^[•◦☐☑] /, "").slice(0, 40);
     function persist() {
       clearTimeout(timer);
       const t = d.querySelector("#nm").value.trim(), x = ed.value();
       if (t === saved[0] && x === saved[1]) return;
       if (!noteId) {
         if (!t && !x.trim()) return;
-        noteId = LU.createNote(t || MD.plain(x.trim()).split("\n")[0].trim().replace(/^[•◦☐☑] /, "").slice(0, 40), x);
-      } else { if (t && t !== saved[0]) LU.rename(noteId, t); LU.setNoteText(noteId, x); }
+        noteId = LU.createNote(t || first(x), x);
+        if (into && into !== MAIN) setNoteGroup(noteId, into);
+      } else {
+        // note créée par une image, sans titre : elle prend la première ligne du texte
+        const n = t || (nowSt() && !nowSt().name.trim() && x.trim() ? first(x) : ""); if (n && n !== saved[0]) LU.rename(noteId, n); LU.setNoteText(noteId, x); }
       saved = [t, x];
     }
     const later = () => { clearTimeout(timer); timer = setTimeout(persist, 800); };
@@ -1205,41 +1267,11 @@
     new MutationObserver((_, obs) => { if (!d.isConnected) { obs.disconnect(); persist(); render(); } }).observe(modal, { childList: true, subtree: true });
   }
 
-  function newListDialog() {
-    // type choisi avant, avec les boutons Shopping / To do / Action
-    const kind = firstKind(), K = KINDS.find(k => k[0] === kind) || KINDS[0];
-    const title = { shop: "Nouvelle Shopping list", todo: "Nouvelle To do list", action: "Nouvelle Action liste" }[kind] || "Nouvelle liste";
-    const same = arranged(lists()).filter(l => l.kindKey === kind);
-    let from = null, onlyLater = false;
-    const d = dialog(`<h2 style="display:flex;align-items:center;gap:8px">${ic(K[1], BLUE)}${title}</h2><label>Nom<input type="text" id="nm" maxlength="80"></label>
-      ${kind === "shop" ? storeField("") : ""}
-      ${same.length ? `<div style="font-size:13px;color:#5d6680">Repartir d’une liste (facultatif)</div><div class="chips" id="from">${same.map(l => `<button data-f="${l.id}">${esc(displayName(l))} (${l.items.length})</button>`).join("")}</div><div class="chips" id="only"></div>` : ""}
-      <div class="acts"><button class="btn-line" data-x="cancel">Annuler</button><button class="btn-grad" data-x="ok">Créer</button></div>`);
-    capInput(d.querySelector("#nm")); storeHint(d);
-    const drawOnly = () => {
-      const o = d.querySelector("#only"); if (!o) return;
-      const src = same.find(l => l.id === from);
-      o.innerHTML = src && kind === "shop" ? `<button data-o="0" class="${onlyLater ? "" : "on"}">Tous (${src.items.length})</button><button data-o="1" class="${onlyLater ? "on" : ""}">Seulement reportés (${src.items.filter(x => x.status === "later").length})</button>` : "";
-    };
-    d.addEventListener("click", e => {
-      const b = e.target.closest("button"); if (!b) return;
-      if (b.dataset.f) { from = from === b.dataset.f ? null : b.dataset.f; d.querySelectorAll("#from button").forEach(y => y.classList.toggle("on", y.dataset.f === from)); drawOnly(); }
-      if (b.dataset.o) { onlyLater = b.dataset.o === "1"; drawOnly(); }
-      if (b.dataset.x === "cancel") close();
-      if (b.dataset.x === "ok") {
-        const store = kind === "shop" ? d.querySelector("#store").value.trim() : "";
-        const n = d.querySelector("#nm").value.trim() || ({ todo: "À faire", action: "Actions" }[kind] || store || "Courses");
-        ui.cur = LU.createList(n, kind, from, onlyLater, store); ui.tab = "shop"; saveUi(); close(); render();
-      }
-    });
-    d.querySelector("#nm").addEventListener("keydown", e => { if (e.key === "Enter") d.querySelector('[data-x="ok"]').click(); });
-  }
-
   // To do / Action liste : « reporter » = changer la date d'objectif et la priorité (l'élément reste à faire)
   function postponeDialog(st, x) {
     if (!x) return;
     let pr = Math.min(3, Math.max(1, x.prio || 2));
-    const d = dialog(`<h2>Reporter</h2><b>${esc(x.name)}</b>
+    const d = dialog(`<h2>Reporter</h2><b>${raw(x.name)}</b>
       <div class="fld"><span class="flab">Date d’objectif</span><div class="dw"><input type="date" id="due" value="${isoDay(x.due)}" aria-label="Date d’objectif"><button class="clr" data-x="clr" aria-label="Effacer la date" title="Effacer la date">${ic("x", "#4a5370", 24)}</button></div></div>
       <div class="fld box"><span class="flab">Priorité</span><div class="chips" id="prio">${[3, 2, 1].map(p => `<button data-p="${p}" class="${p === pr ? "on" : ""}" style="${p === pr ? `background:${prio(p)[1]};border-color:${prio(p)[1]}` : ""}">${prio(p)[0]}</button>`).join("")}</div></div>
       <div class="acts"><span class="grow"></span><button class="btn-line" data-x="cancel">Annuler</button><button class="btn-grad" data-x="ok">Enregistrer</button></div>`);
@@ -1280,47 +1312,32 @@
   }
 
   function itemDialog(st, x, startScan) {
-    const todo = st.isTodo, isNew = !x;
-    x = x || { name: "", qty: 1, unit: "piece", brand: "", to: st.isAction ? "" : S().ident.dev, prio: 2, due: 0, req: "" };
-    // dates : 0 = aucune ; chacune s'efface par sa croix (2.5.6)
-    const dates = { due: x.due || 0, asked: isNew ? todayUtc() : askedDay(x) };
-    let calFor = null;
-    // 2.8.7 : date dans un cadre gris (nom sur le cadre), croix pour l'effacer, calendrier à droite
-    const dateBlock = (f, label) => `<div class="fld"><span class="flab">${label}</span><div class="dw"><button class="datebtn ffield" data-x="date" data-f="${f}"><span id="${f}Txt"></span><span class="clr" data-x="clr" data-f="${f}" role="button" aria-label="Effacer la date" title="Effacer la date">${ic("x", "#4a5370", 20)}</span>${ic("cal", BLUE, 20)}</button></div><div id="calbox-${f}"></div></div>`;
-    const respNames = [...new Set([...st.items.flatMap(i => [st.isAction ? (i.to || "").trim() : "", (i.req || "").trim()]), ...st.members.filter(m => m.active).map(m => m.name)].filter(Boolean))];
-    let unit = x.unit, pr = Math.min(3, Math.max(1, x.prio || 2));
+    if (st.isTodo) return taskDialog(st, x);
+    const isNew = !x;
+    x = x || { name: "", qty: 1, unit: "piece", brand: "" };
+    let unit = x.unit;
     const curCat = isNew ? "" : categoryOf(x);
-    const known = [...new Set(Object.values(S().lists).flatMap(L => LU.state(L).items.map(i => i.name)))].slice(0, 400);
-    const members = st.members.filter(m => m.active);
-    const assignee = x.to || st.creator || S().ident.dev;
     let col = isNew ? null : LU.colOf(LU.colKey.item(st.id, x.id));
     // 2.8.0 : enregistrement continu (plus de bouton Valider) ; la croix ferme, la corbeille jette (restaurable depuis la Corbeille)
     // 2.8.7 : fiche homogène avec le téléphone : même ordre, cadres gris avec le nom sur le cadre, fond bleu très pâle
-    const d = dialog(`<div class="dh"><h2>${isNew ? "Ajouter" : "Modifier"}</h2>${todo ? "" : `<button class="icon-del" data-x="scan" aria-label="Scanner un code-barres" title="Scanner un code-barres">${bcLogo(26)}</button>`}<button class="icon-del" data-x="del" aria-label="Supprimer" title="Supprimer">${ic("del", "#b42318", 24)}</button><button class="icon-del okg" data-x="cancel" aria-label="Fermer la fiche" title="Fermer">${ic("check", OKGREEN, 32)}</button></div>
-      <label class="fld"><span class="flab">${st.isAction ? "Action" : todo ? "À faire" : "Produit"}</span><input type="text" id="nm" value="${esc(x.name)}" maxlength="120" autocomplete="off"></label>
+    const d = dialog(`<div class="dh"><h2>${isNew ? "Ajouter" : "Modifier"}</h2><button class="icon-del" data-x="scan" aria-label="Scanner un code-barres" title="Scanner un code-barres">${bcLogo(26)}</button><button class="icon-del" data-x="del" aria-label="Supprimer" title="Supprimer">${ic("del", "#b42318", 24)}</button><button class="icon-del okg" data-x="cancel" aria-label="Fermer la fiche" title="Fermer">${ic("check", OKGREEN, 32)}</button></div>
+      <label class="fld"><span class="flab">Produit</span><input type="text" id="nm" value="${esc(x.name)}" maxlength="120" autocomplete="off"></label>
       ${descField("brand", "Description", withoutOldPrices(x.brand))}
-      ${todo ? "" : `<div class="frow"><label class="fld fcat"><span class="flab">Catégorie</span><select id="cat"><option value="">${isNew ? "Automatique" : ""}</option>${cats().map(c => `<option ${c === curCat ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="+new">+ Nouvelle catégorie…</option></select></label><div class="fld" id="lastp"></div></div>`}
+      <div class="frow"><label class="fld fcat"><span class="flab">Catégorie</span><select id="cat"><option value="">${isNew ? "Automatique" : ""}</option>${cats().map(c => `<option ${c === curCat ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="+new">+ Nouvelle catégorie…</option></select></label><div class="fld" id="lastp"></div></div>
       <div class="sugg" id="sugg"></div>
-      ${todo ? `
-        <datalist id="resps">${respNames.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
-        ${st.isAction ? `<div class="frow"><label class="fld"><span class="flab">Demandeur</span><input type="text" id="req" list="resps" value="${esc(x.req || "")}" maxlength="80"></label><label class="fld"><span class="flab">Responsable</span><input type="text" id="to" list="resps" value="${esc(x.to || "")}" maxlength="80" placeholder="${esc(memberName(st, st.creator))}"></label></div>`
-        : `<label class="fld"><span class="flab">Demandeur</span><input type="text" id="req" list="resps" value="${esc(x.req || "")}" maxlength="80"></label>`}
-        <div class="fld box"><span class="flab">Priorité</span><div class="chips prio3" id="prio">${[3, 2, 1].map(p => `<button data-p="${p}" class="${p === pr ? "on" : ""}" style="${p === pr ? `background:${prio(p)[1]};border-color:${prio(p)[1]}` : ""}">${prio(p)[0]}</button>`).join("")}</div></div>
-        <div class="frow">${st.isAction ? dateBlock("asked", "Date de demande") : ""}${dateBlock("due", "Date d’objectif")}</div>` : `
         <div style="display:flex;gap:12px;align-items:center"><label class="fld" style="width:120px"><span class="flab">Quantité</span><input type="number" id="qty" min="0" step="any" value="${esc(num(x.qty).replace(",", "."))}"></label>
-        <div class="chips" id="unit">${[["piece", "Pièces"], ["kg", "Kg"], ["l", "L"]].map(([u, l]) => `<button data-u="${u}" class="${u === unit ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
+        <div class="chips" id="unit">${[["piece", "Pièces"], ["kg", "Kg"], ["l", "L"]].map(([u, l]) => `<button data-u="${u}" class="${u === unit ? "on" : ""}">${l}</button>`).join("")}</div></div>
       <div class="phrow"><div class="fld box"><span class="flab">Photos et documents</span><div class="phs" id="phs"></div></div><button class="colwide" data-x="color"><i style="background:${swatch(col)}"></i>Couleur</button></div>
       `);
     d.classList.add("fiche");
     capInput(d.querySelector("#nm"));
     // 2.8.5 : Description = aperçu mis en forme ; un clic l'ouvre en grand avec l'éditeur des notes
     const showDesc = wireDesc(d, "brand", () => d.querySelector("#nm").value.trim() || "Description", v => { showSugg(v); persist(); });
-    if (todo) capInput(d.querySelector("#req"));
     // propositions : un produit déjà utilisé remplit tous les champs
     let code = "", source = "", ray = "";
     // 2.8.0 : derniers prix relevés sur les tickets (clic : courbe)
     const drawLast = () => {
-      const box = d.querySelector("#lastp"); if (!box) return;
+      const box = d.querySelector("#lastp");
       const h = priceHistory(d.querySelector("#nm").value.trim()), last = h[h.length - 1];
       // 2.8.2 : toujours présent, « Aucun prix » s'il n'y en a pas ; 2.8.3 : plus de + (ajout dans la courbe)
       box.innerHTML = `<span class="flab">Derniers prix</span><button class="lastp ffield" data-x="prices"><span>${last ? `<b>${esc([money(last.cents), dayTxt(last.day), last.store].filter(Boolean).join(" · "))}</b>` : `<b class="nop">Aucun prix</b>`}</span>${h.length > 1 ? `<i>${h.length}</i>` : ""}${ic("chart", BLUE, 22)}</button>`;
@@ -1360,13 +1377,13 @@
     };
     const fill = p => {
       d.querySelector("#nm").value = p.name; d.querySelector("#brand").value = p.brand || ""; showDesc();
-      if (!todo) { d.querySelector("#qty").value = num(p.qty || 1).replace(",", "."); unit = p.unit || "piece"; d.querySelectorAll("#unit button").forEach(y => y.classList.toggle("on", y.dataset.u === unit)); if (p.ray) ray = p.ray; }
+      d.querySelector("#qty").value = num(p.qty || 1).replace(",", "."); unit = p.unit || "piece"; d.querySelectorAll("#unit button").forEach(y => y.classList.toggle("on", y.dataset.u === unit)); if (p.ray) ray = p.ray;
       d.querySelector("#sugg").innerHTML = "";
     };
     let sugg = [];
     const showSugg = q => {
       sugg = suggestions(q).filter(p => !(p.name === d.querySelector("#nm").value && (p.brand || "") === d.querySelector("#brand").value));
-      d.querySelector("#sugg").innerHTML = sugg.map((p, i) => `<button data-sg="${i}"><b>${esc(p.name)}</b>${p.brand ? `<small>${esc(firstLine(MD.plain(p.brand)))}</small>` : ""}${todo ? "" : `<small>${esc(formatQty(p.qty, p.unit))}</small>`}</button>`).join("");
+      d.querySelector("#sugg").innerHTML = sugg.map((p, i) => `<button data-sg="${i}"><b>${esc(p.name)}</b>${p.brand ? `<small>${esc(firstLine(MD.plain(p.brand)))}</small>` : ""}<small>${esc(formatQty(p.qty, p.unit))}</small></button>`).join("");
     };
     d.querySelector("#nm").addEventListener("input", e => showSugg(e.target.value));
     // photos et documents du produit
@@ -1380,32 +1397,8 @@
       d.querySelector("#phf").addEventListener("change", e => { e.stopPropagation(); for (const f of e.target.files) { if (f.size > 10 * 1024 * 1024) toast(`« ${f.name} » dépasse 10 Mo.`); else pending.push(f); } drawPh(); setTimeout(persist, 0); });
     };
     drawPh();
-    if (st.isAction) capInput(d.querySelector("#to"));
-    // calendrier par mois (lundi en premier), ouvert sous le bouton de date
-    let calMonth = 0;
-    const showDue = () => {
-      for (const f of ["due", "asked"]) {
-        const t = d.querySelector(`#${f}Txt`); if (t) t.textContent = dates[f] ? (st.isAction ? fieldDue(dates[f]) : longDue(dates[f])) : (st.isAction ? "Date" : "Choisir une date");
-        const c = d.querySelector(`.clr[data-f="${f}"]`); if (c) c.style.display = dates[f] ? "" : "none";
-      }
-    };
-    const drawCal = () => {
-      for (const f of ["due", "asked"]) { const b = d.querySelector(`#calbox-${f}`); if (b && f !== calFor) b.innerHTML = ""; }
-      const box = calFor && d.querySelector(`#calbox-${calFor}`); if (!box) return;
-      const due = dates[calFor];
-      if (!calMonth) { box.innerHTML = ""; return; }
-      const m0 = new Date(calMonth), y = m0.getUTCFullYear(), mo = m0.getUTCMonth();
-      const n = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate(), off = (m0.getUTCDay() + 6) % 7;
-      const now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-      let h = `<div class="cal"><div class="cal-h"><button data-c="prev" aria-label="Mois précédent">${ic("chevl", BLUE)}</button><b>${capF(new Intl.DateTimeFormat(LOC(), { month: "long", timeZone: "UTC" }).format(Date.UTC(y, mo, 1)))} ${y}</b><button data-c="next" aria-label="Mois suivant">${ic("chevr", BLUE)}</button></div><div class="cal-g">`;
-      h += (lang() === "en" ? ["M", "T", "W", "T", "F", "S", "S"] : ["L", "M", "M", "J", "V", "S", "D"]).map(w => `<span class="wd">${w}</span>`).join("") + "<span></span>".repeat(off);
-      for (let i = 1; i <= n; i++) { const t = Date.UTC(y, mo, i); h += `<button data-day="${t}" class="${t === due ? "sel" : ""} ${t === today ? "td" : ""} ${t < today ? "past" : ""}">${i}</button>`; }
-      h += `</div><div class="cal-q"><button data-q="0">Aujourd’hui</button><button data-q="1">Demain</button><button data-q="-1">Aucune</button></div></div>`;
-      box.innerHTML = h;
-    };
-    showDue();
     const sel = d.querySelector("#cat");
-    if (sel) sel.addEventListener("change", () => {
+    sel.addEventListener("change", () => {
       if (sel.value !== "+new") return;
       sel.value = curCat;
       newCategory(c => {
@@ -1415,14 +1408,8 @@
       });
     });
     d.addEventListener("click", e => {
-      const b = e.target.closest('[data-x="clr"]') || e.target.closest("button"); if (!b) return;
+      const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.u) { unit = b.dataset.u; d.querySelectorAll("#unit button").forEach(y => y.classList.toggle("on", y === b)); }
-      if (b.dataset.p) { pr = +b.dataset.p; d.querySelectorAll("#prio button").forEach(y => { const on = y === b; y.classList.toggle("on", on); y.style.background = on ? prio(+y.dataset.p)[1] : ""; y.style.borderColor = on ? prio(+y.dataset.p)[1] : ""; }); }
-      if (b.dataset.x === "date") { const f = b.dataset.f; const t = dates[f] || Date.now(); const dt = new Date(t); calMonth = calMonth && calFor === f ? 0 : Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), 1); calFor = f; drawCal(); }
-      if (b.dataset.x === "clr") { dates[b.dataset.f] = 0; if (calFor === b.dataset.f) calMonth = 0; showDue(); drawCal(); }
-      if (b.dataset.c) { const dt = new Date(calMonth); calMonth = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + (b.dataset.c === "next" ? 1 : -1), 1); drawCal(); }
-      if (b.dataset.day) { dates[calFor] = +b.dataset.day; calMonth = 0; showDue(); drawCal(); }
-      if (b.dataset.q) { const now = new Date(); dates[calFor] = b.dataset.q === "-1" ? 0 : Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + +b.dataset.q); calMonth = 0; showDue(); drawCal(); }
       if (b.dataset.sg) fill(sugg[+b.dataset.sg]);
       if (b.dataset.x === "scan") scanProduct(replaceScan, null, true);
       if (b.dataset.x === "addph") d.querySelector("#phf").click();
@@ -1431,18 +1418,18 @@
       if (b.dataset.x === "color") colorDialog("Couleur", col, c => { col = c; b.querySelector("i").setAttribute("style", "background:" + swatch(c)); later(); });
       if (b.dataset.x === "cancel") { persist(); close(); done(); }
       if (b.dataset.x === "del") { clearTimeout(timer); if (itemId) LU.deleteItem(st.id, itemId); close(); render(); }
-      if (b.dataset.u || b.dataset.p || b.dataset.day || b.dataset.q || b.dataset.x === "clr" || b.dataset.sg) later();
+      if (b.dataset.u || b.dataset.sg) later();
     });
     // enregistrement continu : 0,8 s après le dernier changement, et à la fermeture
     let itemId = isNew ? null : x.id, savedCode = "", timer = 0, lastSnap = null;
     const later = () => { clearTimeout(timer); timer = setTimeout(persist, 800); };
     d.addEventListener("input", e => { later(); if (e.target.id === "nm") drawLast(); });
     d.addEventListener("change", later);
-    const snap = () => JSON.stringify([...d.querySelectorAll("input,select,textarea")].map(e => e.value).concat([code, unit, pr, dates.due, dates.asked, col]));
+    const snap = () => JSON.stringify([...d.querySelectorAll("input,select,textarea")].map(e => e.value).concat([code, unit, col]));
     lastSnap = snap();
     modal.querySelector(".veil").addEventListener("mousedown", e => { if (e.target.dataset.veil) { persist(); setTimeout(() => { if (!modal.contains(d)) done(); }, 0); } }, true);
     // 2.9.5 : nouveau produit : la liste se recentre sur lui
-    function done() { if (isNew && !todo && itemId && (S().lists[st.id])) focusItem(itemId); else render(); }
+    function done() { if (isNew && itemId && (S().lists[st.id])) focusItem(itemId); else render(); }
     // 2.9.5 : bouton « Scanner » de la liste : la fiche s'ouvre sur la caméra ; scan annulé avant toute saisie = fiche fermée
     if (startScan) scanProduct(p => { code = p.code; source = p.source; fillScan(p); }, () => { if (!itemId && !d.querySelector("#nm").value.trim()) close(); });
     function persist() {
@@ -1452,21 +1439,13 @@
         const now = snap(); if (now === lastSnap && !pending.length) return;
         const changed = now !== lastSnap; lastSnap = now;
         const f = { name, brand: d.querySelector("#brand").value.trim(), qty: 1, unit: "piece" };
-        if (todo) {
-          // 2.8.7 : plus de champ « Pour » dans une To do list : la tâche garde sa personne (sinon le créateur de la liste)
-          f.todo = { to: st.isAction ? d.querySelector("#to").value.trim() : assignee, prio: pr, due: dates.due };
-          f.todo.req = d.querySelector("#req").value.trim();
-          if (st.isAction) { const t = dates.asked; if (isNew || t !== askedDay(x) || x.asked) f.todo.asked = t > 0 ? t : -1; }
-          if (!isNew) { f.qty = x.qty; f.unit = x.unit; }
-        } else {
-          const q = parseFloat(String(d.querySelector("#qty").value).replace(",", "."));
-          // 2.9.19 : nouveau produit sans quantité : 1 pièce, même si Kg ou L était choisi
-          f.qty = q > 0 ? q : 1; f.unit = isNew && isNaN(q) ? "piece" : unit;
-          const c = d.querySelector("#cat").value;
-          if (c && (forceCat || c !== curCat)) setCategory(name, c);
-          forceCat = false;
-        }
-        if (code) { f.code = code; if (!todo && code !== savedCode) LU.rememberProduct(st.id, { code, name, brand: f.brand, qty: f.qty, unit: f.unit, source: source || "saisie" }); savedCode = code; }
+        const q = parseFloat(String(d.querySelector("#qty").value).replace(",", "."));
+        // 2.9.19 : nouveau produit sans quantité : 1 pièce, même si Kg ou L était choisi
+        f.qty = q > 0 ? q : 1; f.unit = isNew && isNaN(q) ? "piece" : unit;
+        const c = d.querySelector("#cat").value;
+        if (c && (forceCat || c !== curCat)) setCategory(name, c);
+        forceCat = false;
+        if (code) { f.code = code; if (code !== savedCode) LU.rememberProduct(st.id, { code, name, brand: f.brand, qty: f.qty, unit: f.unit, source: source || "saisie" }); savedCode = code; }
         if (ray) f.ray = ray;
         // la Description garde ses anciennes lignes de prix tant qu'on ne la change pas
         if (!isNew) { const cur = (itemNow(st.id, itemId) || x).brand || ""; f.brand = f.brand === withoutOldPrices(cur).trim() ? cur : [f.brand, oldPriceLines(cur)].filter(Boolean).join("\n"); }
@@ -1479,6 +1458,267 @@
     }
   }
 
+  // ------------------------------------------------------------ 2.9.31 : fenêtres en blocs (comme ui/Fiche.kt), images des notes
+  /** Haut d'une fenêtre en blocs : titre, roue Couleur, corbeille rouge, coche verte. */
+  const blockHead = (icon, title, col, trash, ok) => `<div class="bh">${icon}<h2>${title}</h2><button class="icon-del" data-x="color" aria-label="Couleur" title="Couleur"><i class="cwheel" style="background:${swatch(col)}"></i></button><button class="icon-del" data-x="del" aria-label="${trash}" title="${trash}">${ic("del", "#b42318", 24)}</button><button class="icon-del okg" data-x="ok" aria-label="${ok}" title="${ok}">${ic("check", OKGREEN, 32)}</button></div>`;
+  /** Fenêtre aux 9/10 de la hauteur ; keepacts : son haut est déjà complet (voir topActs). */
+  function blockDialog(html) {
+    modal.innerHTML = `<div class="veil" data-veil="1"><div class="dlg blocks keepacts" role="dialog" aria-modal="true">${html}</div></div>`;
+    return modal.querySelector(".dlg");
+  }
+
+  /** Nouvelle liste du type choisi avant, avec les boutons Shopping / To do / Action. La corbeille ferme sans créer. */
+  function newListDialog() {
+    const kind = firstKind(), K = KINDS.find(k => k[0] === kind) || KINDS[0];
+    // les listes archivées restent proposées, après les autres
+    const same = arranged(lists()).filter(l => l.kindKey === kind).sort((a, b) => isArch(a.id) - isArch(b.id));
+    const stores = kind === "shop" ? knownStores().slice(0, 12) : [];
+    let from = null, onlyLater = false, col = null;
+    const d = blockDialog(`${blockHead(ic(K[1], BLUE, 24), "Nouvelle liste", col, "Annuler", "Créer")}
+      <div class="blk"><input type="text" id="nm" class="bname" maxlength="80" placeholder="Nom" autocomplete="off"></div>
+      ${kind === "shop" ? `<div class="blk stblk"><div class="stline"><span id="stic"></span><input type="text" id="store" list="stores" maxlength="60" placeholder="Magasin" autocomplete="off"></div>
+        <datalist id="stores">${[...new Set([...knownStores(), ...STORES.map(c => c.name)])].map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+        ${stores.length ? `<div class="slide" id="stp">${stores.map(n => `<button class="cpill" data-s="${esc(n)}" translate="no">${esc(n)}</button>`).join("")}</div>` : ""}</div><div id="storehint"></div>` : ""}
+      ${same.length ? `<div class="blk grow frm"><small>Repartir d’une liste (facultatif)</small><div id="from"></div></div>` : ""}`);
+    const nm = d.querySelector("#nm"), inp = d.querySelector("#store"); capInput(nm); storeHint(d); nm.focus();
+    const drawStore = () => {
+      if (!inp) return; const v = inp.value.trim();
+      d.querySelector("#stic").innerHTML = findStore(v) ? storeLogo(v, 24) : ic("store", BLUE, 22);
+      d.querySelectorAll("[data-s]").forEach(b => b.classList.toggle("on", sameStore(b.dataset.s, v)));
+    };
+    drawStore(); if (inp) inp.addEventListener("input", drawStore);
+    const drawFrom = () => {
+      const box = d.querySelector("#from"); if (!box) return;
+      box.innerHTML = same.map(l => { const n = l.items.length, on = l.id === from, late = l.items.filter(x => x.status === "later").length;
+        return `<div class="fl"><button class="flr ${on ? "on" : ""}" data-f="${l.id}" aria-pressed="${on}"><b translate="no">${esc(displayName(l))}</b><span>${n} ${kind === "shop" ? "article" : "tâche"}${n > 1 ? "s" : ""}</span><i>${on ? ic("check", "#fff", 15) : ""}</i></button>
+          ${on && kind === "shop" ? `<div class="flo"><button class="cpill ${onlyLater ? "" : "on"}" data-o="0">Tous (${n})</button><button class="cpill ${onlyLater ? "on" : ""}" data-o="1">Seulement reportés (${late})</button></div>` : ""}</div>`; }).join("");
+    };
+    drawFrom();
+    const create = () => {
+      const store = inp ? inp.value.trim() : "";
+      const n = nm.value.trim() || ({ todo: "À faire", action: "Actions" }[kind] || store || "Courses");
+      ui.cur = LU.createList(n, kind, from, onlyLater, store); if (col) LU.setCol(LU.colKey.list(ui.cur), col);
+      ui.tab = "shop"; ui.notes = false; saveUi(); close(); render();
+    };
+    d.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.s) { inp.value = sameStore(b.dataset.s, inp.value) ? "" : b.dataset.s; inp.dispatchEvent(new Event("input")); }
+      if (b.dataset.f) { from = from === b.dataset.f ? null : b.dataset.f; onlyLater = false; drawFrom(); }
+      if (b.dataset.o) { onlyLater = b.dataset.o === "1"; drawFrom(); }
+      if (b.dataset.x === "color") colorDialog("Couleur", col, c => { col = c; b.querySelector("i").setAttribute("style", "background:" + swatch(c)); });
+      if (b.dataset.x === "del") close();
+      if (b.dataset.x === "ok") create();
+    });
+    nm.addEventListener("keydown", e => { if (e.key === "Enter") create(); });
+  }
+
+  // ---------- noms proposés dans Demandeur et Responsable (comme NameBook, Fiche.kt)
+  /** Minuscules sans accents, caractère pour caractère (même longueur : sert aussi à surligner). */
+  const foldSame = s => String(s).split("").map(c => (c.toLowerCase()[0] || c).normalize("NFD")[0]).join("");
+  /** D'abord les participants de la liste, puis les noms déjà utilisés dans toutes les listes. */
+  function nameBook(st) {
+    const clean = xs => { const seen = new Set(); return xs.map(x => (x || "").trim()).filter(x => x && x !== "?" && !seen.has(foldSame(x)) && seen.add(foldSame(x))).sort((a, b) => foldSame(a) < foldSame(b) ? -1 : 1); };
+    const members = clean(st.members.filter(m => m.active).map(m => m.name)), have = new Set(members.map(foldSame));
+    const used = clean(lists().filter(l => l.isTodo).flatMap(l => l.items.flatMap(x => l.isAction ? [x.req, x.to] : [x.req]))).filter(n => !have.has(foldSame(n)));
+    return members.map(n => [n, true]).concat(used.map(n => [n, false]));
+  }
+  function nameHints(book, typed, max = 6) {
+    const t = foldSame(typed.trim()); if (!t) return [];
+    const out = [];
+    for (const [n, member] of book) {
+      const f = foldSame(n); if (f === t) continue;
+      let at = -1; for (let i = 0; i < f.length; i++) if ((i === 0 || !/[\p{L}\p{N}]/u.test(f[i - 1])) && f.startsWith(t, i)) { at = i; break; }
+      if (at >= 0) out.push([n, member, at, at + t.length]);
+      if (out.length === max) break;
+    }
+    return out;
+  }
+  /** Petite liste au-dessus du champ dès la première lettre ; clic, ou flèches et Entrée, met le nom. */
+  function wireName(input, book, onPick) {
+    const box = document.createElement("div"); box.className = "names"; box.hidden = true; input.parentElement.appendChild(box);
+    let hits = [], cur = -1;
+    const hide = () => { box.hidden = true; hits = []; cur = -1; };
+    const draw = () => {
+      if (!hits.length) return hide();
+      box.innerHTML = hits.map(([n, m, a, b], i) => `<button type="button" data-n="${i}" class="${i === cur ? "on" : ""}"><span title="${m ? "Dans la liste" : "Déjà utilisé"}">${ic(m ? "person" : "history", BLUE, 18)}</span><span translate="no">${esc(n.slice(0, a))}<b>${esc(n.slice(a, b))}</b>${esc(n.slice(b))}</span></button>`).join("");
+      box.hidden = false;
+    };
+    const pick = i => { input.value = hits[i][0]; hide(); onPick(); };
+    input.addEventListener("input", () => { hits = nameHints(book, input.value); cur = -1; draw(); });
+    input.addEventListener("blur", hide);
+    input.addEventListener("keydown", e => {
+      if (box.hidden) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); cur = e.key === "ArrowDown" ? (cur + 1) % hits.length : (cur <= 0 ? hits.length : cur) - 1; draw(); }
+      else if (e.key === "Enter" && cur >= 0) { e.preventDefault(); pick(cur); }
+      else if (e.key === "Escape") { e.stopPropagation(); hide(); }
+    });
+    box.addEventListener("mousedown", e => { e.preventDefault(); const b = e.target.closest("[data-n]"); if (b) pick(+b.dataset.n); });
+  }
+
+  /** Calendrier par mois (lundi en premier) : cb(jour à minuit UTC, ou 0 pour « Aucune »). */
+  function pickDate(title, cur, cb) {
+    const d = overlay(`<div class="dh"><h2>${title}</h2><button class="icon-del" data-x="no" aria-label="Fermer">${ic("x", "#4a5370", 24)}</button></div><div id="calbox"></div>`, "caldlg");
+    const today = todayUtc(), m0 = new Date(cur || today); let month = Date.UTC(m0.getUTCFullYear(), m0.getUTCMonth(), 1);
+    const draw = () => {
+      const y = new Date(month).getUTCFullYear(), mo = new Date(month).getUTCMonth(), n = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate(), off = (new Date(month).getUTCDay() + 6) % 7;
+      let h = `<div class="cal"><div class="cal-h"><button data-c="-1" aria-label="Mois précédent">${ic("chevl", BLUE)}</button><b>${capF(fmtUtc(month, { month: "long" }))} ${y}</b><button data-c="1" aria-label="Mois suivant">${ic("chevr", BLUE)}</button></div><div class="cal-g">`;
+      h += (lang() === "en" ? ["M", "T", "W", "T", "F", "S", "S"] : ["L", "M", "M", "J", "V", "S", "D"]).map(w => `<span class="wd">${w}</span>`).join("") + "<span></span>".repeat(off);
+      for (let i = 1; i <= n; i++) { const t = Date.UTC(y, mo, i); h += `<button data-day="${t}" class="${t === cur ? "sel" : ""} ${t === today ? "td" : ""} ${t < today ? "past" : ""}">${i}</button>`; }
+      d.querySelector("#calbox").innerHTML = h + `</div><div class="cal-q"><button data-day="${today}">Aujourd’hui</button><button data-day="${today + DAY}">Demain</button><button data-day="0">Aucune</button></div></div>`;
+    };
+    draw();
+    d.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.c) { const t = new Date(month); month = Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + +b.dataset.c, 1); draw(); return; }
+      d.close(); if (b.dataset.day != null) cb(+b.dataset.day);
+    });
+  }
+  const shortDay = t => fmtUtc(t, { day: "2-digit", month: "2-digit", year: "2-digit" });
+
+  /** Fiche To do / Action : titre et description prennent toute la place, le reste tient sur deux ou trois lignes. */
+  function taskDialog(st, x) {
+    const isNew = !x, act = st.isAction, me = S().ident;
+    x = x || { name: "", brand: "", qty: 1, unit: "piece", to: act ? "" : me.dev, prio: 2, due: 0, req: "" };
+    const dates = { due: x.due || 0, asked: isNew ? todayUtc() : askedDay(x) }, assignee = x.to || st.creator || me.dev;
+    let pr = Math.min(3, Math.max(1, x.prio || 2)), col = isNew ? null : LU.colOf(LU.colKey.item(st.id, x.id));
+    const name = (id, label, v, ph) => `<label class="cell nmc"><small>${label}</small><input type="text" id="${id}" value="${esc(v || "")}" maxlength="80" placeholder="${ph}" autocomplete="off"></label>`;
+    const date = (f, label) => `<button class="cell dtc" data-date="${f}" title="Changer la date"><span><small>${label}</small><b id="${f}Txt"></b></span>${ic("cal", BLUE, 20)}</button>`;
+    const PR = [[3, "up2"], [2, "equal"], [1, "down2"]];
+    const prios = `<span class="prs">${PR.map(([p, i]) => `<button data-p="${p}" style="--c:${prio(p)[1]}" title="${prio(p)[0]}" aria-label="Priorité ${prio(p)[0].toLowerCase()}">${ic(i, "currentColor", 17)}</button>`).join("")}</span>`;
+    const sep = `<i class="vsep"></i>`;
+    const d = blockDialog(`${blockHead("", isNew ? "Ajouter" : "Modifier", col, "Supprimer", "Fermer")}
+      <div class="blk grow tblk"><textarea id="nm" rows="1" class="bname" maxlength="120" placeholder="Titre" autocomplete="off">${esc(x.name)}</textarea>
+        <span class="descwrap tdesc"><input type="hidden" id="brand" value="${esc(x.brand)}"><div class="descpv ntx" tabindex="0" role="button" title="Ouvrir en grand" aria-label="Description" data-ph="${esc(tr("Description"))}">${mdHtml(x.brand)}</div><button class="descopen" title="Ouvrir en grand" aria-label="Ouvrir en grand">${ic("expand", BLUE, 19)}</button></span></div>
+      ${act ? `<div class="blk line">${name("req", "Demandeur", x.req, "Nom")}<span class="arw" title="demande à">${ic("arrow", BLUE, 22)}</span>${name("to", "Responsable", x.to, "Nom")}</div>
+        <div class="blk line">${date("asked", "Demandé le")}${sep}${date("due", "Objectif")}${sep}${prios}</div>`
+        : `<div class="blk line">${name("req", "Demandeur", x.req, "Nom")}${sep}${date("due", "Objectif")}${sep}${prios}</div>`}
+      <div class="attrow"><button class="att" data-x="photo" aria-label="Joindre une photo" title="Joindre une photo">${ic("cam", BLUE, 22)}</button><button class="att" data-x="doc" aria-label="Joindre un document" title="Joindre un document">${ic("clip", BLUE, 22)}</button><div class="slide" id="pcs"></div>
+        <input type="file" id="phf" accept="image/*" multiple hidden><input type="file" id="dcf" multiple hidden></div>`);
+    const q = s => d.querySelector(s), ti = q("#nm"), grow = () => { ti.style.height = "auto"; ti.style.height = ti.scrollHeight + "px"; };
+    capInput(ti); ti.addEventListener("input", () => { if (ti.value.includes("\n")) ti.value = ti.value.replace(/\n/g, ""); grow(); });
+    ti.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
+    setTimeout(grow, 0); if (isNew) ti.focus();
+    wireDesc(d, "brand", () => ti.value.trim() || "Description", () => persist());
+    const book = nameBook(st);
+    ["#req", "#to"].forEach(s => { const i = q(s); if (i) { capInput(i); wireName(i, book, () => later()); } });
+    const drawDates = () => { for (const f of ["due", "asked"]) { const b = q(`#${f}Txt`); if (b) { b.textContent = dates[f] ? shortDay(dates[f]) : tr("Date"); b.classList.toggle("none", !dates[f]); } } };
+    const drawPrio = () => d.querySelectorAll("[data-p]").forEach(b => { b.classList.toggle("on", +b.dataset.p === pr); b.setAttribute("aria-pressed", +b.dataset.p === pr); });
+    drawDates(); drawPrio();
+    // pièces jointes : pastilles icône + nom, sur une ligne qui glisse
+    const pending = [];
+    const tickets = () => { const L = S().lists[st.id]; return itemId && L ? LU.state(L).tickets.filter(t => t.item === itemId) : []; };
+    const pill = (nm, img, id) => `<button class="fpill" ${id ? `data-doc="${id}"` : "disabled"}><i class="${img ? "im" : ""}">${ic(img ? "img" : "file", img ? "#fff" : "#d92d20", 16)}</i><span${nm === "Photo" || nm === "Document" ? "" : ` translate="no"`}>${esc(nm)}</span></button>`;
+    const drawPcs = () => { const h = tickets().map(t => pill(t.file || (isImg(t) ? "Photo" : "Document"), isImg(t), t.id)).join("") + pending.map(f => pill(f.name, f.type.startsWith("image/"))).join(""); if (q("#pcs").dataset.h !== h) { q("#pcs").innerHTML = h; q("#pcs").dataset.h = h; } };
+    ["#phf", "#dcf"].forEach(s => q(s).addEventListener("change", e => {
+      e.stopPropagation(); for (const f of e.target.files) { if (f.size > 10 * 1024 * 1024) toast(`« ${f.name} » dépasse 10 Mo.`); else pending.push(f); }
+      e.target.value = ""; drawPcs(); persist();
+    }));
+    // enregistrement continu : 0,8 s après le dernier changement, et à la fermeture
+    let itemId = isNew ? null : x.id, timer = 0;
+    const later = () => { clearTimeout(timer); timer = setTimeout(persist, 800); };
+    const snap = () => JSON.stringify([ti.value, q("#brand").value, q("#req").value, act ? q("#to").value : "", pr, dates.due, dates.asked, col]);
+    let last = snap();
+    function persist() {
+      clearTimeout(timer);
+      const nm = ti.value.trim(); if (!nm) return;
+      const now = snap(); if (now === last && !pending.length) return;
+      if (!itemId && proBlocked("item", st.id)) return;
+      const changed = now !== last; last = now;
+      const f = { name: nm, brand: q("#brand").value.trim(), qty: x.qty, unit: x.unit, todo: { to: act ? q("#to").value.trim() : assignee, prio: pr, due: dates.due, req: q("#req").value.trim() } };
+      if (act && (isNew || dates.asked !== askedDay(x) || x.asked)) f.todo.asked = dates.asked > 0 ? dates.asked : -1;
+      if (!itemId) itemId = LU.addItem(st.id, f); else if (changed) LU.editItem(st.id, itemId, f);
+      if (changed) LU.setCol(LU.colKey.item(st.id, itemId), col);
+      pending.splice(0).forEach(file => LU.addTicket(st.id, file, itemId).then(drawPcs));
+      drawPcs();
+    }
+    d.refresh = drawPcs; drawPcs();
+    d.addEventListener("input", later);
+    q(".tblk").addEventListener("click", e => { if (e.target === e.currentTarget || e.target.classList.contains("tdesc")) q(".descpv").click(); });
+    d.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.p) { pr = +b.dataset.p; drawPrio(); later(); }
+      if (b.dataset.date) { const f = b.dataset.date; pickDate(f === "due" ? "Date d’objectif" : "Date de demande", dates[f], t => { dates[f] = t; drawDates(); later(); }); }
+      if (b.dataset.doc) { const t = tickets().find(t => t.id === b.dataset.doc); if (t) isImg(t) ? imageViewer(st, t) : openDoc(st, t); }
+      if (b.dataset.x === "photo") q("#phf").click();
+      if (b.dataset.x === "doc") q("#dcf").click();
+      if (b.dataset.x === "color") colorDialog("Couleur", col, c => { col = c; b.querySelector("i").setAttribute("style", "background:" + swatch(c)); later(); });
+      if (b.dataset.x === "ok") { persist(); close(); render(); }
+      if (b.dataset.x === "del") { gone = true; clearTimeout(timer); if (itemId) LU.deleteItem(st.id, itemId); close(); render(); }
+    });
+    // Échap ou clic à côté : rien n'est perdu
+    let gone = false;
+    new MutationObserver((_, obs) => { if (!d.isConnected) { obs.disconnect(); if (!gone) { persist(); render(); } } }).observe(modal, { childList: true, subtree: true });
+  }
+
+  // ---------- images (note, fiche To do / Action), comme ui/NoteImages.kt
+  const noteImages = st => st.tickets.filter(isImg).sort((a, b) => a.at - b.at);
+  /** Adresse et taille d'une image de la liste ; null tant que son fichier n'est pas là. */
+  const imgSizes = new Map();
+  async function imageOf(st, t) {
+    if (imgSizes.has(t.id)) return imgSizes.get(t.id);
+    const b = await LU.ticketFile(st.id, t); if (!b) return null;
+    const url = thumbs.get(t.id) || URL.createObjectURL(b), im = new Image(); im.src = url;
+    try { await im.decode(); } catch { return null; }
+    thumbs.set(t.id, url);
+    const r = { url, w: im.naturalWidth, h: im.naturalHeight }; imgSizes.set(t.id, r); return r;
+  }
+  /** Verticale : moitié de la largeur (deux qui se suivent : côte à côte) ; horizontale : toute la largeur. */
+  function imageRows(xs, tall) {
+    const out = [];
+    for (let i = 0; i < xs.length;) { const n = tall(xs[i]) && i + 1 < xs.length && tall(xs[i + 1]) ? 2 : 1; out.push(xs.slice(i, i + n)); i += n; }
+    return out;
+  }
+  /** Image réduite à 1600 px, en JPEG, comme celles prises par le téléphone. */
+  async function smallImage(file) {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.8)); if (!b) throw new Error("image");
+    return new File([b], "Photo", { type: "image/jpeg" });
+  }
+  /** Image en plein écran : Partager, Enregistrer sur le PC, Supprimer. */
+  async function imageViewer(st, t) {
+    const w = document.createElement("div"); w.className = "viewer"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.tabIndex = -1;
+    w.innerHTML = `<button class="vx" data-x="no" aria-label="Fermer" title="Fermer">${ic("x", "#fff", 28)}</button><div class="vimg"></div>
+      <div class="vacts"><button data-x="share">${ic("sharei", "#fff", 24)}Partager</button><button data-x="save">${ic("download", "#fff", 24)}Enregistrer</button><button data-x="del">${ic("del", "#ff8a80", 24)}Supprimer</button></div>`;
+    document.body.appendChild(w); w.focus();
+    const shut = () => w.remove(), blob = () => LU.ticketFile(st.id, t), name = (t.file || "Photo").replace(/\.jpe?g$/i, "");
+    w.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); shut(); } });
+    w.addEventListener("click", async e => {
+      const b = e.target.closest("[data-x]"); if (!b) { if (e.target.classList.contains("vimg")) shut(); return; }
+      if (b.dataset.x === "no") return shut();
+      if (b.dataset.x === "del") return askConfirm("Supprimer cette image ?", isShared(st) ? "Elle disparaît aussi chez les autres participants." : "", "Supprimer", () => { LU.deleteTicket(st.id, t.id); thumbs.delete(t.id); imgSizes.delete(t.id); shut(); render(); });
+      const f = await blob(); if (!f) return toast("Fichier pas encore disponible : le téléphone qui l’a ajouté doit être en ligne.");
+      if (b.dataset.x === "save") { const a = document.createElement("a"), u = URL.createObjectURL(f); a.href = u; a.download = name + (/png/.test(t.mime) ? ".png" : ".jpg"); a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000); toast("Image enregistrée"); }
+      if (b.dataset.x === "share") {
+        const file = new File([f], name + ".jpg", { type: t.mime });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch {} return; }
+        // pas de partage dans ce navigateur : l'image est copiée, prête à coller
+        try {
+          const bmp = await createImageBitmap(f), c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0);
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": await new Promise(r => c.toBlob(r, "image/png")) })]); toast("Image copiée : collez-la dans un mail ou un message.");
+        } catch { toast("Partage impossible"); }
+      }
+    });
+    const r = await imageOf(st, t);
+    w.querySelector(".vimg").innerHTML = r ? `<img src="${r.url}" alt="Image">` : `<span>Fichier pas encore disponible : le téléphone qui l’a ajouté doit être en ligne.</span>`;
+  }
+
+  // ---------- archives (Shopping lists), comme ArchivesPage
+  const isArch = id => (lay().arch || []).includes(id);
+  /** Archive une liste (elle sort de son groupe), ou la remet dans la section Shopping. */
+  const archiveList = (id, on) => editLay(l => { l.arch = l.arch.filter(x => x !== id); if (on) { l.arch.push(id); delete l.groupOf[id]; } });
+  const archives = () => arranged(lists()).filter(l => l.kindKey === "shop" && isArch(l.id));
+  function archView() {
+    const xs = archives();
+    return `<header class="top"><span class="archic">${ic("archive", BLUE, 24)}</span><div class="t"><b>Archives</b></div><span class="grow"></span><button class="icon-btn" data-act="page" data-v="lists" aria-label="Fermer" title="Fermer">${ic("x", "#4a5370", 26)}</button></header>
+      <div class="archs">${xs.map(l => {
+        const left = l.items.filter(i => i.status === "todo").length, got = l.items.filter(i => i.status === "cart").length, nm = esc(displayName(l));
+        return `<div class="lrow arow" draggable="true" data-list="${l.id}" data-act="open" data-id="${l.id}"><span class="handle">${ic("drag", "#9aa3b5", 22)}</span>${findStore(l.store) ? `<span class="lic w">${storeLogo(l.store, 28)}</span>` : `<span class="lic">${ic("cartic", "#7c86a3", 20)}</span>`}
+          <span class="nm"><b>${raw(displayName(l))}</b><small>${l.store ? storePill(l.store) + " " : ""}${esc((left ? `${left} à prendre` : `${got} pris`) + " · " + l.members.filter(m => m.active).map(m => m.name).join(", "))}</small></span>
+          <button class="more" data-act="listmenu" data-id="${l.id}" aria-label="Gérer ${nm}">${ic("more", "#5d6680", 20)}</button></div>`;
+      }).join("") || `<div class="empty">Aucune liste archivée.</div>`}</div>`;
+  }
   // ------------------------------------------------------------ Corbeille : éléments jetés d'un type (2.8.0, comme ThrownPage)
   function thrownView(k) {
     const xs = thrown(k), by = new Map();
@@ -1486,7 +1726,7 @@
     let h = `<header class="top"><h1>${THROWN[k]}</h1><span class="grow"></span>${xs.length ? `<button class="btn-line red" data-act="purgeall" data-v="${k}">${ic("delforever", "#b42318", 18)} Tout effacer</button>` : ""}<button class="icon-del" data-act="closetrash" aria-label="Fermer" title="Fermer">${ic("x", "#4a5370", 24)}</button></header>`;
     if (!xs.length) h += `<div class="empty">Rien dans la corbeille.</div>`;
     for (const [l, gs] of by.values()) {
-      h += `<div class="tlist">${esc(displayName(l))}</div>` + gs.map(g => `<div class="trow2"><span class="nm"><b>${esc(g.item.name)}</b><small>${k === "shop" ? "Supprimé le" : "Supprimée le"} ${dayTxtLocal(g.at)}${g.who ? " par " + esc(g.who) : ""}</small></span>
+      h += `<div class="tlist">${raw(displayName(l))}</div>` + gs.map(g => `<div class="trow2"><span class="nm"><b>${raw(g.item.name)}</b><small>${k === "shop" ? "Supprimé le" : "Supprimée le"} ${dayTxtLocal(g.at)}${g.who ? " par " + esc(g.who) : ""}</small></span>
         <button class="icon-del" data-act="restoreitem" data-v="${l.id}" data-id="${g.item.id}" aria-label="Restaurer « ${esc(g.item.name)} »" title="Restaurer">${ic("undo", BLUE, 22)}</button>
         <button class="icon-del" data-act="purgeitem" data-v="${l.id}" data-id="${g.item.id}" aria-label="Effacer « ${esc(g.item.name)} » définitivement" title="Effacer définitivement">${ic("x", "#b42318", 22)}</button></div>`).join("");
     }
@@ -1505,7 +1745,7 @@
     }).sort((a, b) => b.n - a.n || ((b.last || {}).at || 0) - ((a.last || {}).at || 0));
     return `<div class="mpage"><h2>Messagerie</h2>${rows.length ? rows.map(({ l, n, last }) =>
       `<div class="cvrow ${n ? "u" : ""}" data-act="msgopen" data-id="${l.id}" role="button" tabindex="0"><span class="lic">${ic(KINDS.find(k => k[0] === l.kindKey)[1], BLUE, 22)}</span>
-        <span class="nm"><b>${esc(displayName(l))}</b><small>${last ? esc(who(last.who) + " : " + last.text) : "Aucun message"}</small></span>${n ? `<i class="cnt">${n}</i>` : ""}</div>`).join("")
+        <span class="nm"><b>${raw(displayName(l))}</b><small>${last ? esc(who(last.who) + " : " + last.text) : "Aucun message"}</small></span>${n ? `<i class="cnt">${n}</i>` : ""}</div>`).join("")
       : `<div class="muted">Aucune conversation. Les messages des listes partagées arrivent ici.</div>`}</div>`;
   }
   /** Début proposé d'un message à tous (2.9.29) : note ou Action list ; laissé seul, il ne part pas. */
@@ -1518,12 +1758,12 @@
     const when = t => new Date(t).toLocaleString(LOC(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     const qs = st.questions.slice().sort((a, b) => b.at - a.at);
     if (unread.size) setTimeout(() => LU.markSeen(st), 0); // seulement s'il y a du nouveau (markSeen redessine)
-    return `<div class="mpage"><button class="chip" data-act="msgall">${ic("msg", BLUE, 18)} Toutes les conversations</button><h2>${esc(displayName(st))}</h2>
+    return `<div class="mpage"><button class="chip" data-act="msgall">${ic("msg", BLUE, 18)} Toutes les conversations</button><h2>${raw(displayName(st))}</h2>
       <form class="mform" data-mq="" style="display:flex;gap:8px">${askField("mq", "Message à tous", aboutText(st))}<button class="btn-grad">Envoyer</button></form>
       ${qs.length ? "" : `<div class="muted">Aucun message.</div>`}
       ${qs.map(q => { const it = q.item ? st.items.find(x => x.id === q.item) : null;
-        return `<div class="q"><div class="who">${unread.has(q.id) ? `<span class="new">● </span>` : ""}${esc(q.who)} · ${when(q.at)}${it ? " · " + esc(it.name) : ""}</div><div class="qt">${esc(q.text)}</div>
-        ${q.answers.map(a => `<div class="ans"><div class="who">${esc(a.who)} · ${when(a.at)}</div><span class="qt">${esc(a.text)}</span></div>`).join("")}
+        return `<div class="q"><div class="who">${unread.has(q.id) ? `<span class="new">● </span>` : ""}${esc(q.who)} · ${when(q.at)}${it ? " · " + esc(it.name) : ""}</div><div class="qt">${raw(q.text)}</div>
+        ${q.answers.map(a => `<div class="ans"><div class="who">${esc(a.who)} · ${when(a.at)}</div><span class="qt">${raw(a.text)}</span></div>`).join("")}
         <form class="mform" data-mq="${q.id}"><input type="text" id="mq-${q.id}" placeholder="Répondre"><button class="btn-line">Répondre</button></form></div>`; }).join("")}</div>`;
   }
   app.addEventListener("submit", e => {
@@ -1552,13 +1792,13 @@
     const typing = d.querySelector("input:focus, textarea:focus");
     if (typing && !first) return; // ne pas effacer une réponse en cours
     const when = t => new Date(t).toLocaleString(LOC(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-    d.innerHTML = `<div class="dh"><h2>${item ? esc(item.name) : "Messages · " + esc(displayName(st))}</h2><button class="icon-del" data-x="cancel" aria-label="Fermer">${ic("x", "#4a5370", 24)}</button></div>
+    d.innerHTML = `<div class="dh"><h2>${item ? raw(item.name) : "Messages · " + raw(displayName(st))}</h2><button class="icon-del" data-x="cancel" aria-label="Fermer">${ic("x", "#4a5370", 24)}</button></div>
       <form id="ask" style="display:flex;gap:8px">${askField("q", item ? "Message sur ce produit" : "Message à tous", draft != null ? draft : item ? "" : aboutText(st))}<button class="btn-grad">Envoyer</button></form>
       ${qs.length ? "" : `<div class="empty" style="padding:8px 0">Aucun message.</div>`}
       ${qs.map(q => {
         const it = q.item ? st.items.find(x => x.id === q.item) : null;
-        return `<div class="q"><div class="who">${unread.has(q.id) ? `<span class="new">● </span>` : ""}${esc(q.who)} · ${when(q.at)}${it && !item ? " · " + esc(it.name) : ""}</div><div class="qt">${esc(q.text)}</div>
-        ${q.answers.map(a => `<div class="ans"><div class="who">${esc(a.who)} · ${when(a.at)}</div><span class="qt">${esc(a.text)}</span></div>`).join("")}
+        return `<div class="q"><div class="who">${unread.has(q.id) ? `<span class="new">● </span>` : ""}${esc(q.who)} · ${when(q.at)}${it && !item ? " · " + esc(it.name) : ""}</div><div class="qt">${raw(q.text)}</div>
+        ${q.answers.map(a => `<div class="ans"><div class="who">${esc(a.who)} · ${when(a.at)}</div><span class="qt">${raw(a.text)}</span></div>`).join("")}
         <form data-q="${q.id}"><input type="text" placeholder="Répondre"><button class="btn-line">Répondre</button></form></div>`;
       }).join("")}`;
     LU.markSeen(st);
@@ -1601,11 +1841,11 @@
   }
   // 2.7.7 : l'étiquette d'une section ne se supprime pas ; seulement toutes ses listes
   function deleteSection(k) {
-    const xs = lists().filter(l => l.kindKey === k), n = xs.length, K = KINDS.find(x => x[0] === k), w = k === "note" ? "note" : "liste";
+    const xs = lists().filter(l => l.kindKey === k && !isArch(l.id)), n = xs.length, K = KINDS.find(x => x[0] === k), w = k === "note" ? "note" : "liste";
     const shared = xs.filter(isShared), alone = xs.filter(l => !isShared(l));
     const what = n > 1 ? `les ${n} ${w}s` : `la ${w}`;
     const text = [`L’étiquette ${K[2]} reste.`, xs.map(displayName).join(", ") + (n > 1 ? " : à la corbeille, restaurables." : " : à la corbeille, restaurable.")].join("\n");
-    askChoice(`Supprimer ${what} ${K[2]} ?`, null, ["", text], "Supprimer " + what, () => { xs.forEach(l => trashList(l.id)); render(); });
+    askChoice(`Supprimer ${what}${K[2] === "Notes" ? "" : " " + K[2]} ?`, null, ["", text], "Supprimer " + what, () => { xs.forEach(l => trashList(l.id)); render(); });
   }
   function deleteGroup(g) {
     const inside = lists().filter(l => groupOf(l.id) === g), n = inside.length;
@@ -1619,19 +1859,19 @@
     };
     if (!n) return askChoice(`Supprimer le groupe « ${g} » ?`, null, ["", "Ce groupe est vide."], "Supprimer", () => { drop(); render(); });
     const all = inside.map(displayName).join(", ") + (n > 1 ? " : à la corbeille, restaurables." : " : à la corbeille, restaurable.");
-    askChoice(`Supprimer le groupe « ${g} » ?`, ["Seulement le groupe", inside.map(displayName).join(", ") + (n > 1 ? " : restent, hors groupe." : " : reste, hors groupe.")],
+    askChoice(`Supprimer le groupe « ${g} » ?`, ["Seulement le groupe", inside.map(displayName).join(", ") + " : " + (w === "note" ? `${n > 1 ? "restent" : "reste"}, dans « Principales ».` : inside.some(l => l.isNote) ? "restent, hors groupe (notes : dans « Principales »)." : `${n > 1 ? "restent" : "reste"}, hors groupe.`)],
       ["Le groupe et " + (n > 1 ? `ses ${n} ${w}s` : `sa ${w}`), all], "Supprimer", withAll => {
         if (withAll) { inside.forEach(l => trashList(l.id)); drop(); render(); } else { flashIds(drop()); render(); }
       });
   }
   // « + Groupe » : tous les groupes (corbeille), ranger des listes dans un nouveau groupe
   function groupsDialog() {
-    const ls = arranged(lists());
+    const ls = arranged(lists()).filter(l => !isArch(l.id));
     let pick = new Set();
     const d = dialog(`<div class="dh"><h2>Groupes</h2><button class="icon-del" data-x="cancel" aria-label="Fermer">${ic("x", "#4a5370", 24)}</button></div>
       <div id="glist"></div>
       <label>Nouveau groupe<input type="text" id="gn" maxlength="60" placeholder="Vacances"></label>
-      <div style="font-size:13px;color:#5d6680">Listes à y ranger</div><div class="chips" id="gl">${ls.map(l => `<button data-l="${l.id}">${esc(displayName(l))}</button>`).join("")}</div>
+      <div style="font-size:13px;color:#5d6680">Listes à y ranger</div><div class="chips" id="gl">${ls.map(l => `<button data-l="${l.id}" translate="no">${esc(displayName(l))}</button>`).join("")}</div>
       <div class="acts"><span class="grow"></span><button class="btn-grad" data-x="ok">Créer</button></div>`);
     const drawG = () => { d.querySelector("#glist").innerHTML = lay().groups.map(g => `<div class="gline">${ic("folder", BLUE, 18)}<span>${esc(g)} · ${ls.filter(l => groupOf(l.id) === g).length}</span><button class="icon-del" data-del="${esc(g)}" aria-label="Supprimer le groupe ${esc(g)}">${ic("del", "#b42318", 24)}</button></div>`).join(""); };
     drawG(); capInput(d.querySelector("#gn"));
@@ -2279,12 +2519,13 @@
     const act = el.dataset.act, id = el.dataset.id, v = el.dataset.v;
     const st = curList();
     // 2.7.11 : ouvrir une liste ou les notes depuis la colonne ramène sur la page Listes
-    if (["open", "notes", "newlist", "newnote"].includes(act) && !e.target.closest(".more")) ui.page = "lists";
+    if (["open", "newlist", "newnote"].includes(act) && !e.target.closest(".more")) ui.page = "lists";
     switch (act) {
       case "page": goPage(v); break;
       case "msgopen": ui.msgList = id; saveUi(); window.scrollTo(0, 0); render(); break;
       case "msgall": ui.msgList = null; saveUi(); render(); break;
-      case "notes": ui.notes = true; ui.trash = null; saveUi(); render(); break;
+      case "notegrp": if (e.target.closest(".more")) return; openNotes(v); break;
+      case "fold-ngrp": { const o = ui.nopen || noteGroups(lists().filter(l => l.isNote)), on = o.includes(v); ui.nopen = on ? o.filter(g => g !== v) : o.concat(v); ui.ngroup = on ? (ui.ngroup === v ? null : ui.ngroup) : v; render(); break; }
       case "opennote": {
         if (e.target.closest(".more")) return;
         const L = S().lists[id];
@@ -2299,13 +2540,11 @@
       case "notemenu": {
         e.stopPropagation();
         const L = S().lists[id]; if (!L) return; const ls = LU.state(L);
-        const g = groupOf(id);
+        const g = noteGroupOf(id);
         menu(el, [
-          // lu / non lu, sur ce PC seulement (2.6.7)
-          LU.noteUnread(ls) ? { label: "Marquer comme lue", run: () => { LU.markNoteRead(ls); render(); } } : { label: "Marquer comme non lue", run: () => { LU.markNoteUnread(ls); render(); } },
-          ...lay().groups.filter(x => x !== g).map(x => ({ label: `Ranger dans « ${x} »`, run: () => { setGroup(id, x); render(); } })),
-          { label: "Nouveau groupe…", run: () => askText("Nouveau groupe", "", "Créer", n => { setGroup(id, n); render(); }) },
-          ...(g ? [{ label: `Sortir de « ${g} »`, run: () => { setGroup(id, null); flashIds([id]); render(); } }] : []),
+          // 2.9.30 : toujours dans un groupe, « Principales » en premier
+          ...[MAIN, ...lay().groups.filter(x => x !== MAIN)].filter(x => x !== g).map(x => ({ label: `Ranger dans « ${groupLabel(x)} »`, run: () => { setNoteGroup(id, x); render(); } })),
+          { label: "Nouveau groupe…", run: () => askText("Nouveau groupe", "", "Créer", n => { setNoteGroup(id, n); render(); }) },
           // couleur de la note : dans ce menu, pas dans la note ouverte (2.7.2)
           { label: "Couleur", dot: true, run: () => colorDialog(`Couleur de « ${displayName(ls)} »`, LU.colOf(LU.colKey.list(id)), c => { LU.setCol(LU.colKey.list(id), c); render(); }) },
           // verrouiller par un code à 4 chiffres / déverrouiller (2.7.4)
@@ -2329,6 +2568,8 @@
         e.stopPropagation();
         const L = S().lists[id]; if (!L) return; const ls = LU.state(L);
         const g = groupOf(id);
+        const bin = { label: "Supprimer", red: true, run: () => askConfirm(`Mettre « ${displayName(ls)} » à la corbeille ?`, "Elle reste restaurable depuis la Corbeille, tout en bas de la colonne.", "Supprimer", () => { trashList(id); render(); }) };
+        if (isArch(id)) { menu(el, [{ label: "Sortir des archives", run: () => { archiveList(id, false); render(); } }, bin]); break; }
         menu(el, [
           { label: "Renommer", run: () => askText("Renommer la liste", displayName(ls), "OK", n => LU.rename(id, n)) },
           { label: "Couleur", dot: true, run: () => colorDialog(`Couleur de « ${displayName(ls)} »`, LU.colOf(LU.colKey.list(id)), c => { LU.setCol(LU.colKey.list(id), c); render(); }) },
@@ -2338,10 +2579,8 @@
           ...lay().groups.filter(x => x !== g).map(x => ({ label: `Ranger dans « ${x} »`, run: () => { setGroup(id, x); render(); } })),
           { label: "Nouveau groupe…", run: () => askText("Nouveau groupe", "", "Créer", n => { setGroup(id, n); render(); }) },
           ...(g ? [{ label: `Sortir de « ${g} »`, run: () => { setGroup(id, null); flashIds([id]); render(); } }] : []),
-          { label: "Supprimer", red: true, run: () => {
-            const shared = ls.members.filter(m => m.active).length > 1;
-            askConfirm(`Mettre « ${displayName(ls)} » à la corbeille ?`, "Elle reste restaurable depuis la Corbeille, tout en bas de la colonne.", "Supprimer", () => { trashList(id); render(); });
-          } },
+          ...(ls.kindKey === "shop" ? [{ label: "Archiver", run: () => { archiveList(id, true); render(); } }] : []),
+          bin,
         ]);
         break;
       }
@@ -2369,16 +2608,19 @@
       case "fold-grp": { const l = JSON.parse(JSON.stringify(lay())); l.closed = l.closed.includes(v) ? l.closed.filter(x => x !== v) : l.closed.concat(v); LU.setLay(l); render(); break; }
       case "grpmenu": {
         e.stopPropagation();
+        // « Principales » : sa couleur seulement
+        const fixed = el.dataset.k === "note" && v === MAIN;
         menu(el, [
           { label: "Renommer", run: () => askText("Renommer le groupe", v, "OK", t => {
-            if (!t || t === v || lay().groups.includes(t)) return;
+            if (!t || t === v || lay().groups.includes(t) || isMain(t)) return;
             const l = JSON.parse(JSON.stringify(lay()));
             l.groups = l.groups.map(g => g === v ? t : g); for (const k of Object.keys(l.groupOf)) if (l.groupOf[k] === v) l.groupOf[k] = t;
-            l.closed = l.closed.map(g => g === v ? t : g); LU.setLay(l); LU.renameCol(LU.colKey.group(v), LU.colKey.group(t)); render();
+            l.closed = l.closed.map(g => g === v ? t : g); LU.setLay(l); LU.renameCol(LU.colKey.group(v), LU.colKey.group(t));
+            if (ui.ntop === v) ui.ntop = t; if (ui.ngroup === v) ui.ngroup = t; if (ui.nopen) ui.nopen = ui.nopen.map(g => g === v ? t : g); render();
           }) },
-          { label: "Couleur", dot: true, run: () => colorDialog(`Couleur du groupe « ${v} »`, LU.colOf(LU.colKey.group(v)), c => { LU.setCol(LU.colKey.group(v), c); render(); }) },
+          { label: "Couleur", dot: true, run: () => colorDialog(`Couleur du groupe « ${fixed ? groupLabel(v) : v} »`, LU.colOf(LU.colKey.group(v)), c => { LU.setCol(LU.colKey.group(v), c); render(); }) },
           { label: "Supprimer le groupe", red: true, run: () => deleteGroup(v) },
-        ]);
+        ].filter(x => !fixed || x.dot));
         break;
       }
       case "tab": ui.tab = v; saveUi(); render(); break;
@@ -2409,11 +2651,12 @@
       }
       case "secmenu": {
         e.stopPropagation();
-        const xs = lists().filter(l => l.kindKey === v), n = xs.length, K = KINDS.find(x => x[0] === v), w = v === "note" ? "note" : "liste";
-        menu(el, [{ label: "Couleur", dot: true, run: () => sectionColor(v) }].concat(n ? [{ label: `Supprimer ${n > 1 ? `les ${n} ${w}s` : `la ${w}`} ${K[2]}`, red: true, run: () => deleteSection(v) }] : []));
+        const xs = lists().filter(l => l.kindKey === v && !isArch(l.id)), n = xs.length, K = KINDS.find(x => x[0] === v), w = v === "note" ? "note" : "liste";
+        // 2.9.30 : chercher dans toutes les notes, tous groupes confondus
+        const find = v === "note" && n ? [{ label: "Chercher…", run: () => { openNotes(null); const q = document.getElementById("nq"); if (q) q.focus(); } }] : [];
+        menu(el, find.concat([{ label: "Couleur", dot: true, run: () => sectionColor(v) }], v === "shop" ? [{ label: `Archives (${archives().length})`, run: () => goPage("arch") }] : [], n ? [{ label: `Supprimer ${n > 1 ? `les ${n} ${w}s` : `la ${w}`}${v === "note" ? "" : " " + K[2]}`, red: true, run: () => deleteSection(v) }] : []));
         break;
       }
-      case "notesmenu": e.stopPropagation(); menu(el, [{ label: "Couleur", dot: true, run: () => sectionColor("note") }]); break;
       case "foldall": { const keys = JSON.parse(el.dataset.keys); const c = new Set(S().closed); keys.forEach(k => v === "1" ? c.add(k) : c.delete(k)); S().closed = [...c]; LU.save(); render(); break; }
       case "sort": { const status = ui.tab === "shop" ? "todo" : ui.tab; const so = ui.sort[status] || { k: "person", asc: true }; ui.sort[status] = so.k === v ? { k: v, asc: !so.asc } : { k: v, asc: true }; saveUi(); render(); break; }
       case "remove": {
@@ -2494,7 +2737,7 @@
     const d = overlay(`<div class="dh"><h2>${change ? "Modifier le mot de passe" : "Choisir un mot de passe"}</h2></div>
       ${change ? pwField("bkc", "Mot de passe actuel", "bkc,bk1,bk2") : ""}${pwField("bk1", change ? "Nouveau" : "Mot de passe", change ? "" : "bk1,bk2")}${pwField("bk2", "Confirmer")}
       <div class="codeerr" hidden></div>
-      <div class="bkwarn">${ic("warn", "#d93025", 20)}<span>Sans lui, la sauvegarde ne peut pas être ouverte. Note-le.</span></div>
+      <div class="bkwarn">${ic("warn", "#d93025", 20)}<span>Sans lui, la sauvegarde ne peut pas être ouverte. Notez-le.</span></div>
       <div class="acts"><button data-x="no">Annuler</button><button data-x="ok" disabled>Valider</button></div>`);
     const v = id => { const e = d.querySelector("#" + id); return e ? e.value : ""; }, ok = d.querySelector('[data-x="ok"]'), er = d.querySelector(".codeerr");
     const fail = t => { er.textContent = t ? tr(t) : ""; er.hidden = !t; };
@@ -2934,6 +3177,7 @@
   function dropKind(t) {
     if (t.dataset.list) return kindOfList(t.dataset.list);
     if (t.dataset.sec) return t.dataset.sec;
+    const kd = t.closest("[data-kind]"); if (kd) return kd.dataset.kind;
     const grp = t.closest(".grp"), one = grp && grp.querySelector("[data-list]");
     return one ? kindOfList(one.dataset.list) : null;
   }
@@ -2957,12 +3201,12 @@
     if (drop && !dragging) { e.preventDefault(); drop.classList.add("over"); return; }
     if (!dragging) return;
     if (dragging.list || dragging.grp) {
-      const t = e.target.closest(dragging.list ? "[data-list],.gh,.sec" : ".grp"); if (!t) return;
+      const t = e.target.closest(dragging.list ? "[data-list],.gh,.sec" : ".grp,.ngrp"); if (!t) return;
       // 2.7.9 : une liste reste dans sa section (pas de dépôt dans une autre section)
       if (dragging.list && dropKind(t) !== kindOfList(dragging.list)) { document.querySelectorAll(".drag-over").forEach(x => x.classList.remove("drag-over")); return; }
       e.preventDefault();
       document.querySelectorAll(".drag-over").forEach(x => x.classList.remove("drag-over"));
-      (t.matches(".grp") ? t.querySelector(".gh") : t).classList.add("drag-over");
+      (t.matches(".grp,.ngrp") ? t.querySelector(".gh") : t).classList.add("drag-over");
       return;
     }
     const t = e.target.closest(dragging.item ? "[data-item],.cat" : ".cat"); if (!t) return;
@@ -2987,11 +3231,13 @@
       let at = target ? ids.indexOf(target.dataset.list) : ids.length; if (at < 0) at = ids.length;
       ids.splice(at, 0, d.list); l.order = ids;
       const before = groupOf(d.list);
+      // 2.9.30 : une note passe d'un groupe à l'autre (sur une note : devant elle ; sur le nom d'un groupe : à la fin)
+      if (kindOfList(d.list) === "note") { LU.setLay(l); setNoteGroup(d.list, gh ? gh.parentElement.dataset.grp : target ? noteGroupOf(target.dataset.list) : MAIN); render(); return; }
       const g = gh ? gh.parentElement.dataset.grp : target ? groupOf(target.dataset.list) : sec ? null : before;
       if (g) l.groupOf[d.list] = g; else delete l.groupOf[d.list];
       LU.setLay(l); if (before && !g) flashIds([d.list]);
     } else if (d.grp) {
-      const sec = e.target.closest(".grp");
+      const sec = e.target.closest(".grp,.ngrp");
       if (sec && sec.dataset.grp !== d.grp) { const l = JSON.parse(JSON.stringify(lay())); l.groups = l.groups.filter(x => x !== d.grp); l.groups.splice(l.groups.indexOf(sec.dataset.grp), 0, d.grp); LU.setLay(l); }
     } else if (d.item && st) {
       const target0 = e.target.closest("[data-item]"), sec = e.target.closest(".cat");
