@@ -526,7 +526,7 @@
     // (2.7.11 : aussi les champs de la page Messagerie, avec leur texte)
     const a = document.activeElement, keepId = a && (a.id === "nq" || (a.id || "").startsWith("mq")) ? a.id : null,
       keep = keepId ? [a.selectionStart, a.selectionEnd, a.value] : null;
-    // 2.7.11 : Mes cartes et Messagerie sont des pages de l'écran principal (2.9.8 : Messagerie en haut de la colonne, Mes cartes par sa tuile de Paramètres ; 2.9.36 : aussi par son bouton en haut), plus des fenêtres
+    // 2.7.11 : Mes cartes et Messagerie sont des pages de l'écran principal (2.9.8 : Messagerie en haut de la colonne, 2.9.36 : Mes cartes par son bouton en haut), plus des fenêtres
     if (ui.page === "cards" && !cardsOn()) ui.page = "lists";
     const page = ui.page || "lists";
     const as0 = app.querySelector("aside"), asY = as0 ? as0.scrollTop : 0;
@@ -2482,7 +2482,7 @@
     const draw = () => `<button class="aclose" data-x="x" aria-label="Fermer">${ic("x", "#9aa3b5", 24)}</button>
       <div class="ahero${LU.isPro() ? " pro" : ""}" translate="no"><img src="logo-fond.jpg" alt=""><b>ListUp</b><span>${esc(LU.VERSION)}</span>${LU.isPro() ? "<i>Pro</i>" : ""}</div>
       <div class="abody">
-        <div class="akinds"><div>${tile("options", "widgets", "Options")}${tile("name", "person", esc((LU.S.ident && LU.S.ident.name) || "?"), true)}${cardsOn() ? tile("mycards", "card", "Mes cartes") : ""}</div></div>
+        <div class="akinds"><div>${tile("options", "widgets", "Options")}${tile("name", "person", esc((LU.S.ident && LU.S.ident.name) || "?"), true)}</div></div>
         ${LU.isPro() ? "" : proAboutRow()}
         ${backupRow()}
         <button class="abwf" data-x="bwf" translate="no"><img src="bwf.png" alt="">Blue White Flag</button>
@@ -2515,8 +2515,7 @@
       const b = e.target.closest("[data-x]"); if (!b) return;
       if (b.dataset.x === "x") d.close();
       if (b.dataset.x === "pro") proView();
-      // 2.9.8 : Mes cartes s'ouvre par sa tuile (pas de tuile PC ici : elle sert à relier un PC depuis le téléphone)
-      if (b.dataset.x === "mycards") { d.close(); goPage("cards"); }
+      // 2.9.37 : plus de tuile Mes cartes, son bouton est en haut de la colonne (pas de tuile PC : elle sert à relier un PC depuis le téléphone)
       // 2.9.3 : la ligne Blue White Flag ouvre la page de l'éditeur (logo en grand, nom, contact), comme sur le téléphone
       if (b.dataset.x === "bwf") {
         const w = overlay(`<button class="aclose bwfx" data-y="x" aria-label="${tr("Fermer")}">${ic("x", "#9aa3b5", 24)}</button>

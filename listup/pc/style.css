@@ -594,7 +594,7 @@ input.code4 { font-size: 22px; letter-spacing: 8px; text-align: center; width: 1
 /* 2.8.3 Paramètres : bouton réglages en haut à droite, tuiles des types de listes */
 .head .setbtn { margin-left: auto; background: transparent; cursor: pointer; } .head .setbtn:hover { background: #eef2fd; } .head .setbtn + .setbtn, .head .setbtn + .msgbtn { margin-left: -8px; }
 .arow .grow { text-align: left; }
-.akinds > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.akinds > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
 .akinds button { position: relative; min-height: 64px; border-radius: 14px; background: transparent; border: 1px solid rgba(255,255,255,.35); color: #c9d6f5; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; padding: 0; }
 .akinds button span { max-width: 100%; padding: 0 4px; box-sizing: border-box; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } /* 2.9.27 : prénom long à la ligne */
 .akinds button.on { background: #fff; border: 2px solid #fff; color: #2a4bc8; }
