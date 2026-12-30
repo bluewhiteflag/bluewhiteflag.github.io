@@ -526,7 +526,7 @@
     // (2.7.11 : aussi les champs de la page Messagerie, avec leur texte)
     const a = document.activeElement, keepId = a && (a.id === "nq" || (a.id || "").startsWith("mq")) ? a.id : null,
       keep = keepId ? [a.selectionStart, a.selectionEnd, a.value] : null;
-    // 2.7.11 : Mes cartes et Messagerie sont des pages de l'écran principal (2.9.8 : Messagerie en haut de la colonne, Mes cartes par sa tuile de Paramètres), plus des fenêtres
+    // 2.7.11 : Mes cartes et Messagerie sont des pages de l'écran principal (2.9.8 : Messagerie en haut de la colonne, Mes cartes par sa tuile de Paramètres ; 2.9.36 : aussi par son bouton en haut), plus des fenêtres
     if (ui.page === "cards" && !cardsOn()) ui.page = "lists";
     const page = ui.page || "lists";
     const as0 = app.querySelector("aside"), asY = as0 ? as0.scrollTop : 0;
@@ -574,7 +574,8 @@
     // haut comme l'écran Listes du téléphone : logo (2.9.12 ; il ramène à la page Listes), ListUp, Messagerie et Paramètres à droite (2.9.8)
     let html = `<aside>
       <div class="head">${pg === "lists" ? `<img src="logo.png" alt="">` : `<button class="logo-btn" data-act="page" data-v="lists" title="Accueil" aria-label="Accueil"><img src="logo.png" alt=""></button>`}<b>ListUp</b>
-        <button class="icon-btn setbtn" data-act="about" title="Paramètres" aria-label="Paramètres">${ic("tune", "#5b6276", 24)}</button>${msgsBtn(ls, pg === "msg")}</div>`;
+        ${pg === "lists" && cardsOn() ? `<button class="icon-btn setbtn" data-act="cards" title="Mes cartes" aria-label="Mes cartes">${ic("card", "#5b6276", 24)}</button>` : ""}
+        ${pg === "cards" ? "" : `<button class="icon-btn setbtn" data-act="about" title="Paramètres" aria-label="Paramètres">${ic("tune", "#5b6276", 24)}</button>${msgsBtn(ls, pg === "msg")}`}</div>`; // 2.9.36 : page des cartes sans Paramètres ni Messagerie
     const lrow = l => {
       const n = LU.unread(l).length, logo = !l.isTodo && findStore(l.store);
       return `<div class="lrow ${st && l.id === st.id ? "on" : ""} ${flash.has(l.id) ? "flash" : ""}" draggable="true" data-list="${l.id}" data-act="open" data-id="${l.id}"${tintSt(listTint(l))}>
