@@ -17,7 +17,7 @@
  */
 (function (G) {
   "use strict";
-  const VERSION = "2.9.34";
+  const VERSION = "2.9.35";
   const RELAYS = ["wss://relay.primal.net", "wss://relay.damus.io", "wss://offchain.pub", "wss://relay.snort.social", "wss://relay.nostr.net"];
   const KIND = 25050;
   const PIECE = 16000, CHUNK_OPS = 50;
@@ -140,7 +140,7 @@
   try { S = JSON.parse(localStorage.getItem(STORE) || "null"); } catch { S = null; }
   if (!S || !S.tid) S = fresh();
   // champs ajoutés en 2.6.0
-  S.lay = S.lay || { order: [], groups: [], groupOf: {}, closed: [], first: S.first || (S.todoFirst ? "todo" : "shop"), at: 0 };
+  S.lay = S.lay || { order: [], groups: [], groupOf: {}, closed: [], first: S.first || (S.todoFirst ? "action" : "shop"), at: 0 };
   S.cards = S.cards || { list: [], del: {} }; S.ok = S.ok || []; S.connlog = S.connlog || []; S.handled = S.handled || []; delete S.notesRead;
   // 2.6.8 : couleurs choisies, propres au téléphone et à ses PC ({clé: {c, at}}, c = 0 : aucune)
   S.col = S.col || {};
@@ -174,6 +174,9 @@
     return [n, ["piece", "kg", "l"].includes(code) ? code : "piece"];
   }
   const stCache = new Map();
+  /** Dans une ancienne To do list, « personne » s'écrit ainsi : un responsable vide y veut dire « celui qui a créé la tâche ». */
+  const NOBODY = "-";
+  const toOp = (listId, to) => !(to || "").trim() && S.lists[listId] && state(S.lists[listId]).oldTodo ? NOBODY : to;
   function state(L) {
     const c = stCache.get(L.id);
     if (c && c.n === L.ops.length && c.L === L) return c.st;
@@ -210,9 +213,18 @@
         case "blob": { const t = tickets.get(i); if (t) { t.blob = op.x || ""; t.srv = op.srv || []; } break; }
       }
     }
+    // 2.9.35 (Pascal) : une ancienne To do list est lue comme une Action liste, sans rien réécrire (comme ListDoc.kt)
+    const oldTodo = kind === "todo";
+    if (oldTodo) {
+      kind = "action";
+      const named = x => { const to = (x.to || "").trim(), m = members.get(to); x.to = to === NOBODY ? "" : !to || to === creator ? (members.get(x.addedDev) || {}).name || x.addedBy : m ? m.name : to; };
+      new Set([...items.values(), ...removed.values()]).forEach(named);
+    }
+    // une pièce jointe d'une Action liste est toujours liée à une tâche ; les anciennes qui ne l'étaient pas sont perdues
+    if (kind === "action") for (const t of [...tickets.values()]) if (!t.item) tickets.delete(t.id);
     const st = {
-      id: L.id, name, kind, creator, store, products, isTodo: kind === "todo" || kind === "action", isAction: kind === "action",
-      kindKey: kind === "todo" || kind === "action" || kind === "note" ? kind : "shop",
+      id: L.id, name, kind, oldTodo, creator, store, products, isTodo: kind === "action",
+      kindKey: kind === "action" || kind === "note" ? kind : "shop",
       isNote: kind === "note", text, createdAt, createdBy, edits,
       items: [...items.values()].sort((a, b) => a.order - b.order),
       members: [...members.values()].map(m => Object.assign(m, { ver: vers[m.dev] || "" })),
@@ -286,7 +298,7 @@
     if (f.code) fill.code = f.code;
     if (f.ray) fill.ray = f.ray;
     if (f.born > 0) fill.born = f.born; // date de création d'origine (copie d'une autre liste)
-    if (f.todo) Object.assign(fill, { to: f.todo.to, prio: f.todo.prio, due: f.todo.due });
+    if (f.todo) Object.assign(fill, { to: toOp(listId, f.todo.to), prio: f.todo.prio, due: f.todo.due });
     if (f.todo && f.todo.req != null) fill.req = f.todo.req;
     if (f.todo && f.todo.asked != null) fill.asked = f.todo.asked;
     op(listId, "add", id, fill); arrivals[id] = 0; return id;
@@ -294,7 +306,7 @@
   function editItem(listId, itemId, f) {
     const fill = { name: f.name, qty: f.qty, unit: f.unit, brand: f.brand || "" };
     if (f.code) fill.code = f.code;
-    if (f.todo) Object.assign(fill, { to: f.todo.to, prio: f.todo.prio, due: f.todo.due });
+    if (f.todo) Object.assign(fill, { to: toOp(listId, f.todo.to), prio: f.todo.prio, due: f.todo.due });
     if (f.todo && f.todo.req != null) fill.req = f.todo.req;
     if (f.todo && f.todo.asked != null) fill.asked = f.todo.asked;
     op(listId, "edit", itemId, fill);

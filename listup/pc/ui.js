@@ -230,35 +230,46 @@
   const askedDay = x => { if (x.asked > 0) return x.asked; if (x.asked < 0 || !x.addedAt) return 0; /* -1 : date de demande effacée */ const d = new Date(x.addedAt); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
   // liste partagée avec une autre personne (le PC et le connecteur sont « moi »)
   const isShared = st => st.members.some(m => m.active && m.dev !== S().ident.dev);
-  const COLORS = ["#2A4BC8", "#E8730C", "#1F9A4A", "#7A3EB1", "#B42318", "#0E7C86"];
-  const memberColor = (st, dev) => COLORS[Math.max(0, st.members.findIndex(m => m.dev === dev)) % COLORS.length];
-  const memberName = (st, dev) => (st.members.find(m => m.dev === dev) || {}).name || "?";
-  const assigneeOf = (st, x) => x.to || st.creator;
-  // responsable : participant (To do list) ou nom libre (Action liste ; vide = créateur)
-  const respName = (st, x) => st.isAction ? ((x.to || "").trim() || memberName(st, st.creator)) : memberName(st, assigneeOf(st, x));
   const hashStr = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return h & 0x7fffffff; };
-  const nameColor = (st, n) => { const m = st.members.find(m => m.active && m.name.toLowerCase() === n.toLowerCase()); return m ? memberColor(st, m.dev) : COLORS[hashStr(n.toLowerCase()) % COLORS.length]; };
-  /** 2.9.23, comme Repo.leftFor : « 3 à faire · pour Arnaud (2), moi (1) », les responsables des tâches restantes. */
-  function isMyTask(st, x) {
-    const me = S().ident, to = (x.to || "").trim(), low = s => (s || "").trim().toLowerCase();
-    if (!to) return st.creator === me.dev;
-    if (!st.isAction) return to === me.dev;
-    return low(to) === low(me.name) || st.members.some(m => m.dev === me.dev && low(m.name) === low(to));
+  /**
+   * 2.9.35 (Pascal) : une couleur par prénom, partout la même, « Moi » en rouge ; ni rouge, ni orange, ni vert pour les autres
+   * (couleurs des priorités). Même règle que NameColors.kt : prénoms des Action listes, dans l'ordre où ils sont apparus.
+   */
+  const NAME_COLORS = ["#7B3FBF", "#0E7C86", "#C2378F", "#5B4636", "#2A4BC8", "#867000", "#4A5568", "#0A7AB5", "#6B1F5E", "#1B2A6B", "#9A5B7A", "#004D56", "#6F66B8", "#8A6D5A"];
+  const lowName = s => (s || "").trim().toLowerCase();
+  const isMe = (st, n) => { const k = lowName(n), me = S().ident; return !!k && (k === lowName(me.name) || st.members.some(m => m.dev === me.dev && lowName(m.name) === k)); };
+  let nameMap = null, nameKey = "";
+  function nameColor(st, n) {
+    if (isMe(st, n)) return "#D92D20";
+    const key = S().ident.name + "|" + Object.values(S().lists).map(L => L.id + L.ops.length).join();
+    if (key !== nameKey) {
+      const born = new Map(), see = (x, at) => { const k = lowName(x); if (k) born.set(k, Math.min(born.get(k) ?? Infinity, at)); };
+      for (const l of allLists().filter(l => l.isTodo)) {
+        l.members.forEach(m => { if (m.dev !== S().ident.dev) see(m.name, l.createdAt); });
+        l.items.concat(l.gone.map(g => g.item)).forEach(x => { see(x.req, x.addedAt); see(x.to, x.addedAt); });
+      }
+      nameMap = new Map([...born].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)).map(x => x[0]).filter(k => k !== lowName(S().ident.name)).map((k, i) => [k, i])); nameKey = key;
+    }
+    return NAME_COLORS[(nameMap.get(lowName(n)) ?? hashStr(lowName(n))) % NAME_COLORS.length];
   }
+  /** Prénom montré : « Moi » pour le mien. */
+  const shownName = (st, n) => isMe(st, n) ? tr("Moi") : (n || "").trim();
+  const NO_RESP = "Sans responsable";
+  /** 2.9.23, comme Repo.leftFor : « 3 à faire · pour Arnaud (2), moi (1) », les responsables des tâches restantes. */
   function leftFor(st) {
     const left = st.items.filter(x => x.status === "todo" || x.status === "later"), by = new Map();
-    for (const x of left) { const who = isMyTask(st, x) ? "moi" : respName(st, x), k = who.toLowerCase(), o = by.get(k); if (o) o[1]++; else by.set(k, [who, 1]); }
+    for (const x of left) { if (!(x.to || "").trim()) continue; const who = isMe(st, x.to) ? "moi" : x.to.trim(), k = who.toLowerCase(), o = by.get(k); if (o) o[1]++; else by.set(k, [who, 1]); }
     const l = [...by.values()].sort((a, b) => b[1] - a[1]);
-    return `${left.length} à faire` + (l.length ? " · pour " + l.map(([w, c]) => l.length > 1 ? `${w} (${c})` : w).join(", ") : "");
+    return `${left.length} à faire` + (l.length ? " · pour " + l.map(([w, c]) => l.length > 1 || c < left.length ? `${w} (${c})` : w).join(", ") : "");
   }
-  const respColor = (st, x) => st.isAction ? nameColor(st, respName(st, x)) : memberColor(st, assigneeOf(st, x));
-  const KINDS = [["shop", "cartic", "Shopping"], ["todo", "shop", "To do"], ["action", "act", "Action"], ["note", "note", "Notes"]];
+  const KINDS = [["shop", "cartic", "Shopping"], ["action", "act", "Action"], ["note", "note", "Notes"]];
   const lay = () => S().lay;
   // 2.8.3 Paramètres : types de listes décochés (et « cards » pour les cartes de fidélité), comme ListsLayout.off
-  const offSet = () => new Set(lay().off || []);
+  // 2.9.35 : To do et Action n'en font qu'un, masqué seulement si les deux l'étaient (offFrom, RepoListsLayout.kt)
+  const offSet = () => { const o = new Set(lay().off || []); if (!(o.has("todo") && o.has("action"))) o.delete("action"); o.delete("todo"); return o; };
   const kindOn = k => !offSet().has(k);
   const cardsOn = () => kindOn("cards");
-  const firstKind = () => { const f = S().lay.first || "shop"; return kindOn(f) ? f : KINDS.map(k => k[0]).find(kindOn); };
+  const firstKind = () => { const f = S().lay.first === "todo" ? "action" : S().lay.first || "shop"; return kindOn(f) ? f : KINDS.map(k => k[0]).find(kindOn); };
   // listes dans l'ordre choisi (le même que sur le téléphone), les nouvelles en fin
   function arranged(ls) { const pos = new Map(lay().order.map((id, i) => [id, i])); return ls.map((l, i) => [l, i]).sort((a, b) => (pos.has(a[0].id) ? pos.get(a[0].id) : pos.size + a[1]) - (pos.has(b[0].id) ? pos.get(b[0].id) : pos.size + b[1])).map(x => x[0]); }
   const groupOf = id => { const g = lay().groupOf[id]; return g && lay().groups.includes(g) ? g : null; };
@@ -328,13 +339,13 @@
   const restoreItem = (listId, g) => LU.restore(listId, g.item.id, g.item.status);
   const purgeItems = keys => editLay(l => { l.purged = [...new Set(l.purged.concat(keys))]; });
   /** Nombre d'éléments et de listes dans la corbeille (types cochés). */
-  const trashCount = () => trashedLists().length + ["shop", "todo", "action"].filter(kindOn).reduce((a, k) => a + thrown(k).length, 0);
+  const trashCount = () => trashedLists().length + ["shop", "action"].filter(kindOn).reduce((a, k) => a + thrown(k).length, 0);
   function emptyTrash() {
-    const keys = ["shop", "todo", "action"].flatMap(k => thrown(k).map(([l, g]) => l.id + ":" + g.item.id));
+    const keys = ["shop", "action"].flatMap(k => thrown(k).map(([l, g]) => l.id + ":" + g.item.id));
     Object.keys(lay().trash || {}).forEach(id => LU.deleteList(id));
     editLay(l => { l.trash = {}; l.purged = [...new Set(l.purged.concat(keys))]; });
   }
-  const THROWN = { shop: "Produits supprimés", todo: "Tâches supprimées", action: "Actions supprimées" };
+  const THROWN = { shop: "Produits supprimés", action: "Tâches supprimées" };
   // ---------- Anglais (2.8.0) : le même dictionnaire que le téléphone (i18n.js, généré depuis i18n/en.tsv).
   // L'interface est écrite en français ; en anglais, chaque texte affiché est traduit à son arrivée dans la page.
   const EN = window.LU_EN || { exact: {}, patterns: [] };
@@ -552,7 +563,7 @@
   const secMenu = k => `<button class="more secmore" data-act="secmenu" data-v="${k}" aria-label="Gérer la section">${ic("moreh", BLUE, 22)}</button>`;
   /** Catégories dépliées ; à l'ouverture, seulement celle choisie. */
   const openKinds = () => ui.kinds || (ui.kinds = [firstKind()]);
-  const newLabel = k => ({ note: "Nouvelle note", todo: "Nouvelle To do list", action: "Nouvelle Action liste" })[k] || "Nouvelle Shopping list";
+  const newLabel = k => ({ note: "Nouvelle note", action: "Nouvelle Action liste" })[k] || "Nouvelle Shopping list";
   /** Barre du bas de l'écran Listes (2.9.29, choix 5 A) : les types, puis + qui crée une liste du type choisi. */
   const listsBar = (fk, kinds) => `<div class="lbar">${kinds.map(([k, i, l]) => `<button class="lb ${fk === k ? "on" : ""}" data-act="order" data-v="${k}" title="${l} en premier" aria-label="${l} en premier">${ic(i, fk === k ? BLUE : "#5b6276", 22)}</button>`).join("")}
       <button class="plus" data-act="${fk === "note" ? "newnote" : "newlist"}" title="${newLabel(fk)}" aria-label="${newLabel(fk)}">+</button></div>`;
@@ -608,7 +619,7 @@
     }
     // 2.8.0 : la Corbeille, 5e type, toujours tout en bas (pas de bouton de tri pour la remonter) ;
     // 2.9.28 : repliée par défaut, même étiquette et même menu ⋯ que les autres types
-    const tl = trashedLists(), th = ["shop", "todo", "action"].filter(kindOn).map(k => [k, thrown(k).length]).filter(x => x[1]);
+    const tl = trashedLists(), th = ["shop", "action"].filter(kindOn).map(k => [k, thrown(k).length]).filter(x => x[1]);
     const tn = trashCount(), tOpen = !!ui.trashOpen, tst = tintSt(LU.colOf(LU.colKey.section("trash")));
     html += foldSec("fold-trash", "", "del", "Corbeille", tn, tOpen, `<button class="more secmore" data-act="trashmenu" aria-label="Gérer la section Corbeille">${ic("moreh", BLUE, 22)}</button>`);
     if (tOpen) {
@@ -660,7 +671,7 @@
   const TABS = [["share", "Partager"], ["shop", null], ["cart", null], ["later", "Reportés"], ["docs", "Joindre des documents"]];
   const tabLabel = (k, todo) => k === "shop" ? (todo ? "À faire" : "Courses") : k === "cart" ? (todo ? "Faits" : "Pris") : TABS.find(t => t[0] === k)[1];
 
-  // To do / Action liste (2.6.2, option B) : compteur tout en haut à droite, chiffre au-dessus du mot ; messagerie encore plus à droite
+  // Action liste (2.6.2, option B) : compteur tout en haut à droite, chiffre au-dessus du mot ; messagerie encore plus à droite
   const topCounter = (n, word) => `<span class="topcount"><b>${n}</b><small>${word}</small></span>`;
 
   const chatBtn = st => `<button class="icon-btn" data-act="chat" aria-label="Messages de la liste">${ic("msg", BLUE)}${LU.unread(st).length ? `<span class="badge">${LU.unread(st).length}</span>` : ""}</button>`;
@@ -669,13 +680,14 @@
     // note : seulement son partage ici (la note elle-même s'ouvre en fiche)
     if (st.isNote) return `<header class="top"><div class="t"><b>${raw(displayName(st))}</b><small>Partager la note</small></div><span class="grow"></span><button class="btn-line" data-act="notes">Retour aux notes</button>${isShared(st) ? chatBtn(st) : msgsBtn(lists(), false, BLUE)}</header>` + shareView(st);
     const todo = st.isTodo;
-    // To do / Action liste : pas d'onglet Reportés (reporter = changer date et priorité), les anciens reportés restent à faire
-    if (todo && ui.tab === "later") ui.tab = "shop";
+    // Action liste : pas d'onglet Reportés (reporter = changer date et priorité), les anciens reportés restent à faire ;
+    // 2.9.35 : pas d'onglet des documents non plus, ils sont liés aux tâches
+    if (todo && (ui.tab === "later" || ui.tab === "docs")) ui.tab = "shop";
     const counts = { shop: st.items.filter(x => x.status === "todo" || (todo && x.status === "later")).length, later: st.items.filter(x => x.status === "later").length, cart: st.items.filter(x => x.status === "cart").length };
     const cs = !todo && cardsOn() && ["shop", "later", "cart"].includes(ui.tab) ? cardsFor(st.store) : [];
     let html = `<header class="top"><div class="t"><b>${raw(displayName(st))}</b><small>${!todo && st.store ? storePill(st.store) + " " : ""}${tabLabel(ui.tab, todo)}</small></div>
       ${cs.length ? `<button class="icon-btn cardbtn ${lightC(cs[0].color) ? "lightc" : ""}" style="background:${cardColor(cs[0])}" data-act="showcard" aria-label="Carte ${esc(st.store)}">${ic("card", lightC(cs[0].color) ? "#1b1f2a" : "#fff")}</button>` : ""}
-      <nav class="tabs">${TABS.filter(([k]) => !(todo && k === "later")).map(([k]) => `<button class="${ui.tab === k ? "on" : ""}" data-act="tab" data-v="${k}" title="${tabLabel(k, todo)}" aria-label="${tabLabel(k, todo)}">${ic(k, ui.tab === k ? BLUE : "#5b6276")}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}</button>`).join("")}${todo ? `<button class="plus" data-act="add" title="Ajouter" aria-label="Ajouter">+</button>` : ""}</nav>
+      <nav class="tabs">${TABS.filter(([k]) => !(todo && (k === "later" || k === "docs"))).map(([k]) => `<button class="${ui.tab === k ? "on" : ""}" data-act="tab" data-v="${k}" title="${tabLabel(k, todo)}" aria-label="${tabLabel(k, todo)}">${ic(k, ui.tab === k ? BLUE : "#5b6276")}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}</button>`).join("")}${todo ? `<button class="plus" data-act="add" title="Ajouter" aria-label="Ajouter">+</button>` : ""}</nav>
       ${todo && (ui.tab === "shop" || ui.tab === "cart") ? topCounter(counts[ui.tab], ui.tab === "shop" ? "à faire" : counts.cart > 1 ? "faits" : "fait") : ""}
       ${isShared(st) ? chatBtn(st) : msgsBtn(lists(), false, BLUE)}</header>`;
     if (ui.tab === "share") return html + shareView(st);
@@ -699,8 +711,9 @@
     if (!c && !d.length) return "";
     return `<button class="rb warn" data-act="warn" data-id="${x.id}" aria-label="Alerte sur ${esc(x.name)}">${ic("warn", "#c2410c", 24)}</button>`;
   }
-  // dernière photo jointe au produit, en vignette
+  // dernière photo jointe au produit, en vignette (2.9.35 : pas pour une tâche, qui montre le nombre de ses pièces)
   function photoBadge(x, st) {
+    if (st.isTodo) return "";
     const t = st.tickets.filter(t => t.item === x.id).pop(); if (!t) return "";
     const th = thumbs.get(t.id);
     return `<span class="pbadge" data-act="opendoc" data-id="${t.id}" data-th="${t.id}">${th ? `<img src="${th}" alt="">` : esc(ext(t))}</span>`;
@@ -756,12 +769,8 @@
     return html + `</div>`;
   }
 
-  /** Tri choisi ; To do n'a ni responsable ni date de demande (2.9.32) : elle s'ouvre triée par Demandeur. */
-  function sortOf(st, status) {
-    const so = ui.sort[status];
-    if (st.isAction) return so || { k: "person", asc: true };
-    return so && so.k !== "person" && so.k !== "asked" ? so : { k: "req", asc: true };
-  }
+  /** Tri choisi ; par responsable au départ. */
+  const sortOf = (st, status) => ui.sort[status] || { k: "person", asc: true };
   function todoView(st, status) {
     const rows = st.items.filter(x => x.status === status || (status === "todo" && x.status === "later"));
     const hl = highlighted();
@@ -789,8 +798,9 @@
       groups = [3, 2, 1].map(p => [prio(p)[0], m.filter(x => Math.min(3, Math.max(1, x.prio || 2)) === p)]).filter(g => g[1].length);
     } else {
       const map = new Map();
-      for (const x of m) { const d = respName(st, x).toLowerCase(); if (!map.has(d)) map.set(d, []); map.get(d).push(x); }
-      groups = [...map.values()].map(xs => [respName(st, xs[0]), xs]).sort((a, b) => a[0].toLowerCase() < b[0].toLowerCase() ? -1 : 1);
+      for (const x of m) { const d = shownName(st, x.to).toLowerCase(); if (!map.has(d)) map.set(d, []); map.get(d).push(x); }
+      // « Sans responsable » en dernier
+      groups = [...map.entries()].sort((a, b) => (a[0] === "") - (b[0] === "") || (a[0] < b[0] ? -1 : 1)).map(([k, xs]) => [k ? shownName(st, xs[0].to) : NO_RESP, xs]);
     }
     if (!so.asc) {
       if (so.k === "date") { const head = ["En retard", "Date passée", "Sans date"]; groups = groups.filter(g => head.includes(g[0])).concat(groups.filter(g => !head.includes(g[0])).reverse().map(([t, xs]) => [t, xs.slice().reverse()])); }
@@ -801,7 +811,7 @@
     // le compteur est dans la barre du haut (2.6.2) ; seuls les anciens « reportés » le gardent ici
     const label = status === "later" ? `<b>${n}</b> ${n > 1 ? "reportés" : "reporté"}` : "";
     // 2.9.31 : tris en icônes sur une ligne, comme le téléphone ; seul le tri choisi montre son nom et son sens
-    const sl = [["req", "Demandeur", "ask"], ...(st.isAction ? [["person", "Responsable", "person"], ["asked", "Demandé le", "caladd"]] : []), ["date", "Objectif", "cal"], ["prio", "Priorité", "flag"]];
+    const sl = [["req", "Demandeur", "ask"], ["person", "Responsable", "person"], ["asked", "Demandé le", "caladd"], ["date", "Objectif", "cal"], ["prio", "Priorité", "flag"]];
     const sorts = `<div class="sorts">${sl.map(([k, l, i]) => { const on = so.k === k; return `<button class="${on ? "on" : ""}" data-act="sort" data-v="${k}" title="Trier par ${l}" aria-label="Trier par ${l}">${ic(i, on ? "#fff" : "#5b6276", 20)}${on ? `<span>${l}${so.asc ? " ↓" : " ↑"}</span>` : ""}</button>`; }).join("")}</div>`;
     let html = countBar(n, label, [], sorts);
     if (!n) return html + `<div class="empty">${status === "todo" ? "Rien à faire." : status === "later" ? "Rien de reporté." : "Rien de fait pour l’instant."}</div>`;
@@ -810,7 +820,10 @@
       html += `<section class="cat"><div class="ch">${esc(tr(t).toUpperCase())} · ${xs.length}<button class="more catmore" data-act="headmenu" data-v="${esc(t)}" data-ids="${esc(JSON.stringify(xs.map(x => x.id)))}" aria-label="Gérer « ${esc(t)} »">${ic("moreh", BLUE, 22)}</button></div>`;
       html += xs.map(x => {
         const [pn, pc] = prio(x.prio);
-        const extra = `${x.brand && x.brand.trim() ? `<span>${esc(firstLine(MD.plain(x.brand)))}</span>` : ""}<div class="pills">${(x.req || "").trim() ? `<span class="pill" style="background:${nameColor(st, x.req.trim())}">${esc(x.req.trim())}</span><span aria-label="demande à" style="color:#8a93a8">→</span>` : ""}<span class="pill" style="background:${respColor(st, x)}">${esc(respName(st, x))}</span><span class="pill" style="background:${pc}">${pn}</span>${x.due ? (status !== "cart" && x.due < today ? `<small class="late">en retard · ${dayFmt(x.due)}</small>` : `<small>avant le ${dayFmt(x.due)}</small>`) : ""}${status !== "todo" ? `<small style="color:${status === "cart" ? BLUE : "#a4510b"}">${status === "cart" ? "fait par " : "reporté par "}${esc(byName(x))} le ${localDay(x.statusAt)}</small>` : ""}</div>`;
+        // 2.9.35 (Pascal) : description sur une ligne avec « … », étiquettes toujours entières ; pièces jointes : leur nombre
+        const desc = MD.plain(x.brand || "").split("\n").map(l => l.trim()).filter(Boolean).join(" "), files = st.tickets.filter(t => t.item === x.id).length;
+        const who = n => `<span class="pill" style="background:${nameColor(st, n)}" translate="no">${esc(shownName(st, n))}</span>`, req = (x.req || "").trim(), to = (x.to || "").trim();
+        const extra = `${desc ? `<span class="d1" translate="no">${esc(desc)}</span>` : ""}<div class="pills">${req ? who(req) + `<span aria-label="demande à" style="color:#8a93a8">→</span>` : ""}${to ? who(to) : ""}<span class="pill" style="background:${pc}">${pn}</span>${files ? `<span class="nfiles" aria-label="${files} pièce${files > 1 ? "s" : ""} jointe${files > 1 ? "s" : ""}">${ic("clip", BLUE, 16)}${files}</span>` : ""}${x.due ? (status !== "cart" && x.due < today ? `<small class="late">en retard · ${dayFmt(x.due)}</small>` : `<small>avant le ${dayFmt(x.due)}</small>`) : ""}${status !== "todo" ? `<small style="color:${status === "cart" ? BLUE : "#a4510b"}">${status === "cart" ? "fait par " : "reporté par "}${esc(byName(x))} le ${localDay(x.statusAt)}</small>` : ""}</div>`;
         return row(x, st, status, hl, extra, so.k === "date" ? String(x.due || 0) : null);
       }).join("");
       html += `</section>`;
@@ -1292,7 +1305,7 @@
     new MutationObserver((_, obs) => { if (!d.isConnected) { obs.disconnect(); persist(); render(); } }).observe(modal, { childList: true, subtree: true });
   }
 
-  // To do / Action liste : « reporter » = changer la date d'objectif et la priorité (l'élément reste à faire)
+  // Action liste : « reporter » = changer la date d'objectif et la priorité (l'élément reste à faire)
   function postponeDialog(st, x) {
     if (!x) return;
     let pr = Math.min(3, Math.max(1, x.prio || 2));
@@ -1309,8 +1322,7 @@
         const v = d.querySelector("#due").value, m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
         const due = m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : 0;
         if (pr !== x.prio || due !== (x.due || 0)) {
-          const todo = { to: x.to || "", prio: pr, due };
-          if (st.isAction) todo.req = x.req || "";
+          const todo = { to: x.to || "", prio: pr, due, req: x.req || "" };
           LU.editItem(st.id, x.id, { name: x.name, brand: x.brand, qty: x.qty, unit: x.unit, todo });
         }
         if (x.status === "later") LU.setStatus(st.id, x.id, "todo");
@@ -1492,11 +1504,11 @@
     return modal.querySelector(".dlg");
   }
 
-  /** Nouvelle liste du type choisi avant, avec les boutons Shopping / To do / Action. La corbeille ferme sans créer. */
+  /** Nouvelle liste du type choisi avant, avec les boutons Shopping / Action (2.9.35 : seule une Shopping list repart d'une autre). La corbeille ferme sans créer. */
   function newListDialog() {
     const kind = firstKind(), K = KINDS.find(k => k[0] === kind) || KINDS[0];
     // les listes archivées restent proposées, après les autres
-    const same = arranged(lists()).filter(l => l.kindKey === kind).sort((a, b) => isArch(a.id) - isArch(b.id));
+    const same = kind !== "shop" ? [] : arranged(lists()).filter(l => l.kindKey === kind).sort((a, b) => isArch(a.id) - isArch(b.id));
     const stores = kind === "shop" ? knownStores().slice(0, 12) : [];
     let from = null, onlyLater = false, col = null;
     const d = blockDialog(`${blockHead(ic(K[1], BLUE, 24), "Nouvelle liste", col, "Annuler", "Créer")}
@@ -1505,6 +1517,7 @@
         <datalist id="stores">${[...new Set([...knownStores(), ...STORES.map(c => c.name)])].map(n => `<option value="${esc(n)}">`).join("")}</datalist>
         ${stores.length ? `<div class="slide" id="stp">${stores.map(n => `<button class="cpill" data-s="${esc(n)}" translate="no">${esc(n)}</button>`).join("")}</div>` : ""}</div><div id="storehint"></div>` : ""}
       ${same.length ? `<div class="blk grow frm"><small>Repartir d’une liste (facultatif)</small><div id="from"></div></div>` : ""}`);
+    d.classList.toggle("fit", kind !== "shop");
     const nm = d.querySelector("#nm"), inp = d.querySelector("#store"); capInput(nm); storeHint(d); nm.focus();
     const drawStore = () => {
       if (!inp) return; const v = inp.value.trim();
@@ -1515,13 +1528,13 @@
     const drawFrom = () => {
       const box = d.querySelector("#from"); if (!box) return;
       box.innerHTML = same.map(l => { const n = l.items.length, on = l.id === from, late = l.items.filter(x => x.status === "later").length;
-        return `<div class="fl"><button class="flr ${on ? "on" : ""}" data-f="${l.id}" aria-pressed="${on}"><b translate="no">${esc(displayName(l))}</b><span>${n} ${kind === "shop" ? "article" : "tâche"}${n > 1 ? "s" : ""}</span><i>${on ? ic("check", "#fff", 15) : ""}</i></button>
-          ${on && kind === "shop" ? `<div class="flo"><button class="cpill ${onlyLater ? "" : "on"}" data-o="0">Tous (${n})</button><button class="cpill ${onlyLater ? "on" : ""}" data-o="1">Seulement reportés (${late})</button></div>` : ""}</div>`; }).join("");
+        return `<div class="fl"><button class="flr ${on ? "on" : ""}" data-f="${l.id}" aria-pressed="${on}"><b translate="no">${esc(displayName(l))}</b><span>${n} article${n > 1 ? "s" : ""}</span><i>${on ? ic("check", "#fff", 15) : ""}</i></button>
+          ${on ? `<div class="flo"><button class="cpill ${onlyLater ? "" : "on"}" data-o="0">Tous (${n})</button><button class="cpill ${onlyLater ? "on" : ""}" data-o="1">Seulement reportés (${late})</button></div>` : ""}</div>`; }).join("");
     };
     drawFrom();
     const create = () => {
       const store = inp ? inp.value.trim() : "";
-      const n = nm.value.trim() || ({ todo: "À faire", action: "Actions" }[kind] || store || "Courses");
+      const n = nm.value.trim() || ({ action: "Actions" }[kind] || store || "Courses");
       ui.cur = LU.createList(n, kind, from, onlyLater, store); if (col) LU.setCol(LU.colKey.list(ui.cur), col);
       ui.tab = "shop"; ui.notes = false; saveUi(); close(); render();
     };
@@ -1544,7 +1557,7 @@
   function nameBook(st) {
     const clean = xs => { const seen = new Set(); return xs.map(x => (x || "").trim()).filter(x => x && x !== "?" && !seen.has(foldSame(x)) && seen.add(foldSame(x))).sort((a, b) => foldSame(a) < foldSame(b) ? -1 : 1); };
     const members = clean(st.members.filter(m => m.active).map(m => m.name)), have = new Set(members.map(foldSame));
-    const used = clean(lists().filter(l => l.isTodo).flatMap(l => l.items.flatMap(x => l.isAction ? [x.req, x.to] : [x.req]))).filter(n => !have.has(foldSame(n)));
+    const used = clean(lists().filter(l => l.isTodo).flatMap(l => l.items.flatMap(x => [x.req, x.to]))).filter(n => !have.has(foldSame(n)));
     return members.map(n => [n, true]).concat(used.map(n => [n, false]));
   }
   function nameHints(book, typed, max = 6) {
@@ -1600,11 +1613,44 @@
   }
   const shortDay = t => fmtUtc(t, { day: "2-digit", month: "2-digit", year: "2-digit" });
 
-  /** Fiche To do / Action : titre et description prennent toute la place, le reste tient sur deux ou trois lignes. */
+  // 2.9.32 : photo sans vrai nom : « Photo » et la date de son ajout (comme attachName du téléphone)
+  const attName = (n, img, at) => { n = (n || "").trim(); return n && n !== "Photo" && n !== "Document" && !(img && /^[\d _-]+(\.\w+)?$/.test(n)) ? n : `${tr(img ? "Photo" : "Document")} ${new Date(at).toLocaleDateString(LOC(), { day: "2-digit", month: "2-digit" })} ${hourOf(at)}`; };
+  /** Une pièce supprimée l'est chez tous les participants : toujours une confirmation. */
+  function deleteFiles(st, ts, then) {
+    const one = ts.length === 1, img = isImg(ts[0]), sh = isShared(st);
+    askConfirm(!one ? `Supprimer ${ts.length} pièces jointes ?` : img ? "Supprimer cette photo ?" : "Supprimer ce document ?",
+      !sh ? "" : !one ? "Elles disparaissent aussi chez les autres participants." : img ? "Elle disparaît aussi chez les autres participants." : "Il disparaît aussi chez les autres participants.",
+      "Supprimer", () => { ts.forEach(t => { LU.deleteTicket(st.id, t.id); thumbs.delete(t.id); imgSizes.delete(t.id); }); render(); then(); });
+  }
+  /** Toutes les pièces d'une tâche (comme TaskFiles.kt) : la vignette ouvre la pièce en grand, sa case la choisit pour la supprimer. */
+  function filesDialog(st, tickets, then) {
+    const picked = new Set(), d = overlay("", "files keepacts");
+    const draw = () => {
+      const ts = tickets(); if (!ts.length) return d.close();
+      picked.forEach(id => { if (!ts.some(t => t.id === id)) picked.delete(id); });
+      const n = picked.size, full = n === ts.length;
+      d.innerHTML = `<div class="dh"><h2>${tr("Pièces jointes")} · ${ts.length}</h2><button class="icon-del" data-x="no" aria-label="Fermer" title="Fermer">${ic("x", "#4a5370", 24)}</button></div>
+        <div class="ftiles">${ts.map(t => { const on = picked.has(t.id), nm = esc(attName(t.file, isImg(t), t.at)), th = thumbs.get(t.id);
+          return `<div class="ftile ${on ? "on" : ""}"><button class="th" data-open="${t.id}" title="Ouvrir en grand" aria-label="${nm}" translate="no"><span data-th="${t.id}">${th ? `<img src="${th}" alt="">` : esc(ext(t))}</span></button><button class="fbox" role="checkbox" aria-checked="${on}" aria-label="${nm}" data-pick="${t.id}">${ic(on ? "boxon" : "boxoff", on ? BLUE : "#5D6680", 24)}</button><small translate="no">${nm}</small></div>`; }).join("")}</div>
+        <div class="muted">Touchez une pièce pour la voir en grand, sa case pour la choisir.</div>
+        <div class="facts"><button class="fall" data-x="all">${full ? "Ne rien choisir" : "Tout choisir"}</button><button class="btn-red" data-x="del" ${n ? "" : "disabled"}>${ic("del", "#fff", 20)}<span>${n ? `Supprimer (${n})` : "Supprimer"}</span></button></div>`;
+    };
+    d.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.x === "no") return d.close();
+      if (b.dataset.open) { const t = tickets().find(t => t.id === b.dataset.open); if (t) isImg(t) ? imageViewer(st, t, draw) : openDoc(st, t); return; }
+      if (b.dataset.pick) { const id = b.dataset.pick; picked.has(id) ? picked.delete(id) : picked.add(id); draw(); const f = d.querySelector(`[data-pick="${id}"]`); if (f) f.focus(); return; }
+      if (b.dataset.x === "all") { const ts = tickets(); if (picked.size === ts.length) picked.clear(); else ts.forEach(t => picked.add(t.id)); draw(); }
+      if (b.dataset.x === "del") deleteFiles(st, tickets().filter(t => picked.has(t.id)), () => { draw(); then(); });
+    });
+    draw();
+  }
+
+  /** Fiche d'une tâche : titre et description prennent toute la place, le reste tient sur deux ou trois lignes. */
   function taskDialog(st, x) {
-    const isNew = !x, act = st.isAction, me = S().ident;
-    x = x || { name: "", brand: "", qty: 1, unit: "piece", to: act ? "" : me.dev, prio: 2, due: 0, req: "" };
-    const dates = { due: x.due || 0, asked: isNew ? todayUtc() : askedDay(x) }, assignee = x.to || st.creator || me.dev;
+    const isNew = !x;
+    x = x || { name: "", brand: "", qty: 1, unit: "piece", to: "", prio: 2, due: 0, req: "" };
+    const dates = { due: x.due || 0, asked: isNew ? todayUtc() : askedDay(x) };
     let pr = Math.min(3, Math.max(1, x.prio || 2)), col = isNew ? null : LU.colOf(LU.colKey.item(st.id, x.id));
     const name = (id, label, v, ph) => `<label class="cell nmc"><small>${label}</small><input type="text" id="${id}" value="${esc(v || "")}" maxlength="80" placeholder="${ph}" autocomplete="off"></label>`;
     const date = (f, label) => `<button class="cell dtc" data-date="${f}" title="Changer la date"><span><small>${label}</small><b id="${f}Txt"></b></span>${ic("cal", BLUE, 20)}</button>`;
@@ -1614,10 +1660,9 @@
     const d = blockDialog(`${blockHead("", isNew ? "Ajouter" : "Modifier", col, "Supprimer", "Fermer")}
       <div class="blk grow tblk"><textarea id="nm" rows="1" class="bname" maxlength="120" placeholder="Titre" autocomplete="off">${esc(x.name)}</textarea>
         <span class="descwrap tdesc"><input type="hidden" id="brand" value="${esc(x.brand)}"><div class="descpv ntx" role="textbox" aria-multiline="true" aria-label="Description" spellcheck="true" data-ph="${esc(tr("Description"))}"></div><button class="descopen" title="Ouvrir en grand" aria-label="Ouvrir en grand">${EXPAND}</button></span></div>
-      ${act ? `<div class="blk line">${name("req", "Demandeur", x.req, "Nom")}<span class="arw" title="demande à">${ic("arrow", BLUE, 22)}</span>${name("to", "Responsable", x.to, "Nom")}</div>
-        <div class="blk line">${date("asked", "Demandé le")}${sep}${date("due", "Objectif")}${sep}${prios}</div>`
-        : `<div class="blk line">${name("req", "Demandeur", x.req, "Nom")}${sep}${date("due", "Objectif")}${sep}${prios}</div>`}
-      <div class="attrow"><button class="att" data-x="photo" aria-label="Joindre une photo" title="Joindre une photo">${ic("cam", BLUE, 22)}</button><button class="att" data-x="doc" aria-label="Joindre un document" title="Joindre un document">${ic("clip", BLUE, 22)}</button><div class="slide" id="pcs"></div>
+      <div class="blk line">${name("req", "Demandeur", x.req, "Nom")}<span class="arw" title="demande à">${ic("arrow", BLUE, 22)}</span>${name("to", "Responsable", x.to, "Nom")}</div>
+        <div class="blk line">${date("asked", "Demandé le")}${sep}${date("due", "Objectif")}${sep}${prios}</div>
+      <div class="attrow"><button class="att" data-x="photo" aria-label="Joindre une photo" title="Joindre une photo">${ic("cam", BLUE, 22)}</button><button class="att" data-x="doc" aria-label="Joindre un document" title="Joindre un document">${ic("clip", BLUE, 22)}</button><button class="attn" data-x="files" title="Voir les pièces jointes" hidden></button><div class="slide" id="pcs"></div>
         <input type="file" id="phf" accept="image/*" multiple hidden><input type="file" id="dcf" multiple hidden></div>`);
     const q = s => d.querySelector(s), ti = q("#nm"), grow = () => { ti.style.height = "auto"; ti.style.height = ti.scrollHeight + "px"; };
     capInput(ti); ti.addEventListener("input", () => { if (ti.value.includes("\n")) ti.value = ti.value.replace(/\n/g, ""); grow(); });
@@ -1632,10 +1677,9 @@
     // pièces jointes : pastilles icône + nom, sur une ligne qui glisse
     const pending = [];
     const tickets = () => { const L = S().lists[st.id]; return itemId && L ? LU.state(L).tickets.filter(t => t.item === itemId) : []; };
-    // 2.9.32 : photo sans vrai nom : « Photo » et la date de son ajout (comme attachName du téléphone)
-    const attName = (n, img, at) => { n = (n || "").trim(); return n && n !== "Photo" && n !== "Document" && !(img && /^[\d _-]+(\.\w+)?$/.test(n)) ? n : `${tr(img ? "Photo" : "Document")} ${new Date(at).toLocaleDateString(LOC(), { day: "2-digit", month: "2-digit" })} ${hourOf(at)}`; };
-    const pill = (nm, img, id) => `<button class="fpill" ${id ? `data-doc="${id}"` : "disabled"}><i class="${img ? "im" : ""}">${ic(img ? "img" : "file", img ? "#fff" : "#d92d20", 16)}</i><span translate="no">${esc(nm)}</span></button>`;
-    const drawPcs = () => { const h = tickets().map(t => pill(attName(t.file, isImg(t), t.at), isImg(t), t.id)).join("") + pending.map(f => pill(attName(f.name, f.type.startsWith("image/"), Date.now()), f.type.startsWith("image/"))).join(""); if (q("#pcs").dataset.h !== h) { q("#pcs").innerHTML = h; q("#pcs").dataset.h = h; } };
+    // 2.9.35 (Pascal) : nombre de pièces, puis chaque pièce avec sa croix
+    const pill = (nm, img, id, i) => `<span class="fpill"><button ${id ? `data-doc="${id}" title="Ouvrir en grand"` : "disabled"}><i class="${img ? "im" : ""}">${ic(img ? "img" : "file", img ? "#fff" : "#d92d20", 16)}</i><span translate="no">${esc(nm)}</span></button><button class="fx" ${id ? `data-fx="${id}"` : `data-fp="${i}"`} title="Supprimer" aria-label="Supprimer">${ic("x", "#b42318", 14)}</button></span>`;
+    const drawPcs = () => { const h = tickets().map(t => pill(attName(t.file, isImg(t), t.at), isImg(t), t.id)).join("") + pending.map((f, i) => pill(attName(f.name, f.type.startsWith("image/"), Date.now()), f.type.startsWith("image/"), null, i)).join(""), n = tickets().length + pending.length, nb = q(".attn"); nb.hidden = !n; nb.textContent = n; nb.setAttribute("aria-label", n > 1 ? `${n} pièces jointes` : "1 pièce jointe"); if (q("#pcs").dataset.h !== h) { q("#pcs").innerHTML = h; q("#pcs").dataset.h = h; } };
     ["#phf", "#dcf"].forEach(s => q(s).addEventListener("change", e => {
       e.stopPropagation(); for (const f of e.target.files) { if (f.size > 10 * 1024 * 1024) toast(`« ${f.name} » dépasse 10 Mo.`); else pending.push(f); }
       e.target.value = ""; drawPcs(); persist();
@@ -1643,7 +1687,7 @@
     // enregistrement continu : 0,8 s après le dernier changement, et à la fermeture
     let itemId = isNew ? null : x.id, timer = 0;
     const later = () => { clearTimeout(timer); timer = setTimeout(persist, 800); };
-    const snap = () => JSON.stringify([ti.value, q("#brand").value, q("#req").value, act ? q("#to").value : "", pr, dates.due, dates.asked, col]);
+    const snap = () => JSON.stringify([ti.value, q("#brand").value, q("#req").value, q("#to").value, pr, dates.due, dates.asked, col]);
     let last = snap();
     function persist() {
       clearTimeout(timer);
@@ -1651,8 +1695,8 @@
       const now = snap(); if (now === last && !pending.length) return;
       if (!itemId && proBlocked("item", st.id)) return;
       const changed = now !== last; last = now;
-      const f = { name: nm, brand: q("#brand").value.trim(), qty: x.qty, unit: x.unit, todo: { to: act ? q("#to").value.trim() : assignee, prio: pr, due: dates.due, req: q("#req").value.trim() } };
-      if (act && (isNew || dates.asked !== askedDay(x) || x.asked)) f.todo.asked = dates.asked > 0 ? dates.asked : -1;
+      const f = { name: nm, brand: q("#brand").value.trim(), qty: x.qty, unit: x.unit, todo: { to: q("#to").value.trim(), prio: pr, due: dates.due, req: q("#req").value.trim() } };
+      if ((isNew || dates.asked !== askedDay(x) || x.asked)) f.todo.asked = dates.asked > 0 ? dates.asked : -1;
       if (!itemId) itemId = LU.addItem(st.id, f); else if (changed) LU.editItem(st.id, itemId, f);
       if (changed) LU.setCol(LU.colKey.item(st.id, itemId), col);
       pending.splice(0).forEach(file => LU.addTicket(st.id, file, itemId).then(drawPcs));
@@ -1666,6 +1710,9 @@
       if (b.dataset.p) { pr = +b.dataset.p; drawPrio(); later(); }
       if (b.dataset.date) { const f = b.dataset.date; pickDate(f === "due" ? "Date d’objectif" : "Date de demande", dates[f], t => { dates[f] = t; drawDates(); later(); }); }
       if (b.dataset.doc) { const t = tickets().find(t => t.id === b.dataset.doc); if (t) isImg(t) ? imageViewer(st, t) : openDoc(st, t); }
+      if (b.dataset.fp) { pending.splice(+b.dataset.fp, 1); drawPcs(); }
+      if (b.dataset.fx) { const t = tickets().find(t => t.id === b.dataset.fx); if (t) deleteFiles(st, [t], drawPcs); }
+      if (b.dataset.x === "files") filesDialog(st, tickets, drawPcs);
       if (b.dataset.x === "photo") q("#phf").click();
       if (b.dataset.x === "doc") q("#dcf").click();
       if (b.dataset.x === "color") colorDialog("Couleur", col, c => { col = c; b.querySelector("i").setAttribute("style", "background:" + swatch(c)); later(); });
@@ -1677,7 +1724,7 @@
     new MutationObserver((_, obs) => { if (!d.isConnected) { obs.disconnect(); if (!gone) { persist(); render(); } } }).observe(modal, { childList: true, subtree: true });
   }
 
-  // ---------- images (note, fiche To do / Action), comme ui/NoteImages.kt
+  // ---------- images (note, fiche d'une tâche), comme ui/NoteImages.kt
   const noteImages = st => st.tickets.filter(isImg).sort((a, b) => a.at - b.at);
   /** Adresse et taille d'une image de la liste ; null tant que son fichier n'est pas là. */
   const imgSizes = new Map();
@@ -1704,7 +1751,7 @@
     return new File([b], "Photo", { type: "image/jpeg" });
   }
   /** Image en plein écran : Partager, Enregistrer sur le PC, Supprimer. */
-  async function imageViewer(st, t) {
+  async function imageViewer(st, t, then) {
     const w = document.createElement("div"); w.className = "viewer"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.tabIndex = -1;
     w.innerHTML = `<button class="vx" data-x="no" aria-label="Fermer" title="Fermer">${ic("x", "#fff", 28)}</button><div class="vimg"></div>
       <div class="vacts"><button data-x="share">${ic("sharei", "#fff", 24)}Partager</button><button data-x="save">${ic("download", "#fff", 24)}Enregistrer</button><button data-x="del">${ic("del", "#ff8a80", 24)}Supprimer</button></div>`;
@@ -1714,7 +1761,7 @@
     w.addEventListener("click", async e => {
       const b = e.target.closest("[data-x]"); if (!b) { if (e.target.classList.contains("vimg")) shut(); return; }
       if (b.dataset.x === "no") return shut();
-      if (b.dataset.x === "del") return askConfirm("Supprimer cette image ?", isShared(st) ? "Elle disparaît aussi chez les autres participants." : "", "Supprimer", () => { LU.deleteTicket(st.id, t.id); thumbs.delete(t.id); imgSizes.delete(t.id); shut(); render(); });
+      if (b.dataset.x === "del") return askConfirm("Supprimer cette image ?", isShared(st) ? "Elle disparaît aussi chez les autres participants." : "", "Supprimer", () => { LU.deleteTicket(st.id, t.id); thumbs.delete(t.id); imgSizes.delete(t.id); shut(); render(); if (then) then(); });
       const f = await blob(); if (!f) return toast("Fichier pas encore disponible : le téléphone qui l’a ajouté doit être en ligne.");
       if (b.dataset.x === "save") { const a = document.createElement("a"), u = URL.createObjectURL(f); a.href = u; a.download = name + (/png/.test(t.mime) ? ".png" : ".jpg"); a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000); toast("Image enregistrée"); }
       if (b.dataset.x === "share") {
@@ -2452,7 +2499,8 @@
         const b = e.target.closest("[data-o]"); if (!b) return;
         const o = b.dataset.o, v = b.dataset.v;
         if (o === "x") { w.close(); return; }
-        const flip = (k, on) => editLay(l => { l.off = (l.off || []).filter(x => x !== k).concat(on ? [k] : []); });
+        // « todo » reste écrit à côté d'« action », pour un téléphone d'avant la 2.9.35
+        const flip = (k, on) => editLay(l => { const ks = k === "action" ? ["todo", "action"] : [k]; l.off = (l.off || []).filter(x => !ks.includes(x)).concat(on ? ks : []); });
         if (o === "kind") { const on = kindOn(v); if (on && KINDS.filter(x => kindOn(x[0])).length === 1) return; flip(v, on); }
         if (o === "cards") flip("cards", cardsOn());
         if (o === "ex") editLay(l => { l.showEx = l.showEx === false; });
@@ -3301,7 +3349,6 @@
     cards: "2 cartes de fidélité au maximum dans la version gratuite.",
     people: "3 personnes au maximum par liste dans la version gratuite.",
     shop: "2 Shopping lists au maximum dans la version gratuite.",
-    todo: "2 To do lists au maximum dans la version gratuite.",
     action: "2 Action listes au maximum dans la version gratuite.",
     note: "2 notes au maximum dans la version gratuite.",
   };
