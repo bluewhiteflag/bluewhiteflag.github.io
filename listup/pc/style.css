@@ -196,7 +196,8 @@ nav.tabs .n { position: absolute; top: 2px; right: 6px; background: var(--blue);
 .gh .gt { flex: 1; display: flex; align-items: center; gap: 6px; color: var(--blue); cursor: pointer; min-height: 32px; }
 .gh .gt b { flex: 1; font-weight: 600; }
 .lrow.nn .nm small { display: block; text-overflow: ellipsis; }
-.ngrp .gh { padding: 0; } .ngrp .gh.lrow { padding: 6px 4px 6px 10px; }
+/* 3.0.0 : un groupe de notes a l'apparence d'une catégorie de produits (.cat .ch), nom tel qu'il est écrit */
+.ngrp .gh { padding: 0 0 0 6px; } .ngrp .gh.on { background: #e4e9fa; } .ngrp .gt b, .ncat .gt b { font-size: 13px; letter-spacing: .04em; }
 .gin { padding-left: 24px; display: flex; flex-direction: column; gap: 2px; }
 .gline { display: flex; align-items: center; gap: 8px; }
 .gline span { flex: 1; }
@@ -335,7 +336,7 @@ textarea#ct { min-height: 120px; border: 1px solid var(--line); border-radius: 1
 .found { padding: 0 22px 6px; font-size: 13px; color: var(--muted); }
 .found b { color: var(--blue); }
 #notesbody { padding: 14px 20px 20px; display: flex; flex-direction: column; gap: 8px; }
-#notesbody .grp { padding: 6px; gap: 8px; }
+#notesbody .grp { padding: 6px; gap: 8px; } #notesbody .ncat { padding: 0; background: none; } #notesbody .ncat .gin { padding-left: 0; }
 .ngrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
 .ngrid.thin { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .ncard { background: #fff; border-radius: 12px; display: flex; gap: 6px; padding: 10px 6px 10px 2px; height: 184px; position: relative; }

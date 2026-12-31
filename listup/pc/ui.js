@@ -198,7 +198,7 @@
   const storePill = st => { const c = findStore(st); return `<span class="spill" style="background:${c ? c.color : "#5d6680"}">${esc(st)}</span>`; };
   const sameStore = (a, b) => a && b && normalize(a).replace(/[^a-z0-9]/g, "") === normalize(b).replace(/[^a-z0-9]/g, "");
   const cardsFor = st => st ? S().cards.list.filter(c => sameStore(c.store, st)) : [];
-  const knownStores = () => { const m = new Map(); for (const n of [...lists().map(l => l.store), ...S().cards.list.map(c => c.store)].filter(Boolean)) { const k = normalize(n); m.set(k, (m.get(k) || [n, 0])); m.get(k)[1]++; } return [...m.values()].sort((a, b) => b[1] - a[1]).map(x => x[0]); };
+  const knownStores = () => { const m = new Map(); for (const n of [...lists().map(l => l.store), ...S().cards.list.map(c => c.store)].filter(n => n && !isUntitled(n))) { const k = normalize(n); m.set(k, (m.get(k) || [n, 0])); m.get(k)[1]++; } return [...m.values()].sort((a, b) => b[1] - a[1]).map(x => x[0]); };
 
 
   function num(x) { if (x === Math.floor(x)) return String(x); return String(Math.round(x * 1000) / 1000).replace(".", ","); }
@@ -383,12 +383,15 @@
     .observe(document.body, { childList: true, subtree: true, characterData: true });
   const _toast = (t) => t;
   function applyLang() { document.documentElement.lang = lang(); trNode(document.body); }
+  /** 3.0.0 : fiche validée sans titre : gardée sous le nom « Sans titre », la fiche rouverte montre un titre vide (comme data/Untitled.kt). */
+  const isUntitled = n => ["sans titre", "untitled"].includes(String(n || "").trim().toLowerCase());
+  const titleOf = n => isUntitled(n) ? "" : n || "";
   // ---------- Derniers prix (2.8.0, comme Repo.priceHistory)
   const OLDP = /Prix au (\d{1,2}\/\d{1,2}\/\d{2,4})(?: chez (.+?))? : (\d+),(\d{2}) €/;
   const dayOfFr = t => { const m = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(t || ""); if (!m) return 0; const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return Date.UTC(y, +m[2] - 1, +m[1]); };
   const withoutOldPrices = b => String(b || "").includes("Prix au ") ? String(b).split("\n").filter(l => !OLDP.test(l)).join("\n").trim() : String(b || "");
   function priceHistory(name) {
-    const n = normalize(name); if (!n) return [];
+    const n = normalize(name); if (!n || isUntitled(name)) return []; // sans titre : aucun point commun entre eux
     const out = [], seen = new Set();
     for (const st of lists().filter(l => !l.isTodo && !l.isNote)) {
       const mine = st.items.filter(i => normalize(i.name) === n), ids = new Set(mine.map(i => i.id));
@@ -600,9 +603,8 @@
         else if (gs.length === 1) html += of.map(nrow).join("");
         else for (const g of gs) {
           const n = of.filter(l => noteGroupOf(l.id) === g).length;
-          html += `<div class="ngrp" data-grp="${esc(g)}" data-kind="note"><div class="gh lrow ${ui.notes && ui.ngroup === g ? "on" : ""}" draggable="true" data-grpdrag="${esc(g)}" data-act="notegrp" data-v="${esc(g)}" role="button" tabindex="0"${tintSt(LU.colOf(LU.colKey.group(g)) || LU.colOf(LU.colKey.section("note")))}><span class="lic">${ic("folder", BLUE, 20)}</span>
-            <span class="nm"><b>${raw(groupLabel(g))}</b><small>${n} note${n > 1 ? "s" : ""}</small></span>
-            <button class="more" data-act="grpmenu" data-v="${esc(g)}" data-k="note" aria-label="Gérer le groupe ${esc(groupLabel(g))}">${ic("more", "#5d6680", 20)}</button></div></div>`;
+          html += `<div class="ngrp" data-grp="${esc(g)}" data-kind="note"><div class="gh ${ui.notes && ui.ngroup === g ? "on" : ""}" draggable="true" data-grpdrag="${esc(g)}"><span class="gt" data-act="notegrp" data-v="${esc(g)}" role="button" tabindex="0"><b>${raw(groupLabel(g))} · ${n}</b>${ic("right", BLUE, 20)}</span>
+            <button class="more" data-act="grpmenu" data-v="${esc(g)}" data-k="note" aria-label="Gérer le groupe ${esc(groupLabel(g))}">${ic("moreh", BLUE, 22)}</button></div></div>`;
         }
         continue;
       }
@@ -613,7 +615,7 @@
       html += of.filter(l => !groupOf(l.id)).map(lrow).join("");
       for (const g of L.groups.filter(g => of.some(l => groupOf(l.id) === g))) {
         const inside = of.filter(l => groupOf(l.id) === g), shut = L.closed.includes(g);
-        html += `<div class="grp" data-grp="${esc(g)}"><div class="gh" draggable="true" data-grpdrag="${esc(g)}"><span class="gt" data-act="fold-grp" data-v="${esc(g)}">${ic("folder", BLUE, 18)}<b>${esc(g)} · ${inside.length}</b>${ic(shut ? "right" : "down", BLUE, 20)}</span>
+        html += `<div class="grp" data-grp="${esc(g)}" data-kind="${kind}"><div class="gh" draggable="true" data-grpdrag="${esc(g)}"><span class="gt" data-act="fold-grp" data-v="${esc(g)}">${ic("folder", BLUE, 18)}<b>${esc(g)} · ${inside.length}</b>${ic(shut ? "right" : "down", BLUE, 20)}</span>
           <button class="more" data-act="grpmenu" data-v="${esc(g)}" aria-label="Gérer le groupe ${esc(g)}">${ic("moreh", BLUE, 22)}</button></div>
           ${shut ? "" : `<div class="gin">${inside.map(lrow).join("")}</div>`}</div>`;
       }
@@ -706,7 +708,7 @@
     return msg + `<button class="rb back" data-act="status" data-id="${x.id}" data-v="todo" aria-label="Remettre ${esc(x.name)}">${ic("back", BLUE, 24)}</button>`;
   }
   // ⚠ : produit en double, ou touché par deux personnes pendant une coupure (comme WarnButton)
-  const dupsOf = (x, st) => S().ok.includes(x.id) ? [] : st.items.filter(i => i.id !== x.id && !S().ok.includes(i.id) && normalize(i.name) === normalize(x.name));
+  const dupsOf = (x, st) => S().ok.includes(x.id) || isUntitled(x.name) ? [] : st.items.filter(i => i.id !== x.id && !S().ok.includes(i.id) && normalize(i.name) === normalize(x.name));
   function warnBtn(x, st) {
     const c = LU.conflicts.find(c => c.itemId === x.id), d = dupsOf(x, st);
     if (!c && !d.length) return "";
@@ -1007,7 +1009,7 @@
     else for (const g of gs) {
       const inside = of.filter(l => noteGroupOf(l.id) === g), shut = !q && !!ui.nopen && !ui.nopen.includes(g);
       if (q && !inside.length) continue;
-      html += `<div class="grp" data-grp="${esc(g)}" data-kind="note"><div class="gh" ${q ? "" : `draggable="true" data-grpdrag="${esc(g)}"`}><span class="gt" data-act="fold-ngrp" data-v="${esc(g)}">${ic("folder", BLUE, 18)}<b translate="no">${esc(groupLabel(g))} · ${inside.length}</b>${ic(shut ? "right" : "down", BLUE, 20)}</span>
+      html += `<div class="grp ncat" data-grp="${esc(g)}" data-kind="note"><div class="gh" ${q ? "" : `draggable="true" data-grpdrag="${esc(g)}"`}><span class="gt" data-act="fold-ngrp" data-v="${esc(g)}"><b translate="no">${esc(groupLabel(g))} · ${inside.length}</b>${ic(shut ? "right" : "down", BLUE, 20)}</span>
         <button class="more" data-act="grpmenu" data-v="${esc(g)}" data-k="note" aria-label="Gérer le groupe ${esc(groupLabel(g))}">${ic("moreh", BLUE, 22)}</button></div>${shut ? "" : `<div class="gin">${grid(inside)}</div>`}</div>`;
     }
     if (!of.length && !q) html += `<div class="empty">Aucune note. Touchez + pour en créer une.</div>`;
@@ -1341,7 +1343,7 @@
     const [gone, now] = LUReceipt.replacedNames(lists().flatMap(l => Object.values(l.matches || {})), normalize);
     for (const x of all) {
       const n = normalize(x.name), b = normalize(x.brand || "");
-      if (gone.has(n) && !now.has(n)) continue;
+      if ((gone.has(n) && !now.has(n)) || isUntitled(x.name)) continue;
       if (seen.has(n + "|" + b)) continue; seen.add(n + "|" + b);
       const r = n.startsWith(q) ? 0 : n.split(" ").some(w => w.startsWith(q)) ? 1 : b.startsWith(q) ? 2 : (n.includes(q) || b.includes(q)) ? 3 : -1;
       if (r >= 0) out.push([r, x]);
@@ -1359,7 +1361,7 @@
     // 2.8.0 : enregistrement continu (plus de bouton Valider) ; la croix ferme, la corbeille jette (restaurable depuis la Corbeille)
     // 2.8.7 : fiche homogène avec le téléphone : même ordre, cadres gris avec le nom sur le cadre, fond bleu très pâle
     const d = dialog(`<div class="dh"><h2>${isNew ? "Ajouter" : "Modifier"}</h2><button class="icon-del" data-x="scan" aria-label="Scanner un code-barres" title="Scanner un code-barres">${bcLogo(26)}</button><button class="icon-del" data-x="del" aria-label="Supprimer" title="Supprimer">${ic("del", "#b42318", 24)}</button><button class="icon-del okg" data-x="cancel" aria-label="Fermer la fiche" title="Fermer">${ic("check", OKGREEN, 32)}</button></div>
-      <label class="fld"><span class="flab">Produit</span><input type="text" id="nm" value="${esc(x.name)}" maxlength="120" autocomplete="off"></label>
+      <label class="fld"><span class="flab">Produit</span><input type="text" id="nm" value="${esc(titleOf(x.name))}" maxlength="120" autocomplete="off"></label>
       ${descField("brand", "Description", withoutOldPrices(x.brand))}
       <div class="frow"><label class="fld fcat"><span class="flab">Catégorie</span><select id="cat"><option value="">${isNew ? "Automatique" : ""}</option>${cats().map(c => `<option ${c === curCat ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="+new">+ Nouvelle catégorie…</option></select></label><div class="fld" id="lastp"></div></div>
       <div class="sugg" id="sugg"></div>
@@ -1454,8 +1456,8 @@
       if (b.dataset.doc) { const t = st.tickets.find(t => t.id === b.dataset.doc); if (t) openDoc(st, t); }
       if (b.dataset.x === "prices") { persist(); priceChart(d.querySelector("#nm").value.trim(), drawLast, itemId ? { listId: st.id, itemId, store: st.store } : null); }
       if (b.dataset.x === "color") colorDialog("Couleur", col, c => { col = c; b.querySelector("i").setAttribute("style", "background:" + swatch(c)); later(); });
-      if (b.dataset.x === "cancel") { persist(); close(); done(); }
-      if (b.dataset.x === "del") { clearTimeout(timer); if (itemId) LU.deleteItem(st.id, itemId); close(); render(); }
+      if (b.dataset.x === "cancel") { persist(true); close(); done(); }
+      if (b.dataset.x === "del") { gone = true; clearTimeout(timer); if (itemId) LU.deleteItem(st.id, itemId); close(); render(); }
       if (b.dataset.u || b.dataset.sg) later();
     });
     // enregistrement continu : 0,8 s après le dernier changement, et à la fermeture
@@ -1465,15 +1467,19 @@
     d.addEventListener("change", later);
     const snap = () => JSON.stringify([...d.querySelectorAll("input,select,textarea")].map(e => e.value).concat([code, unit, col]));
     lastSnap = snap();
-    modal.querySelector(".veil").addEventListener("mousedown", e => { if (e.target.dataset.veil) { persist(); setTimeout(() => { if (!modal.contains(d)) done(); }, 0); } }, true);
+    modal.querySelector(".veil").addEventListener("mousedown", e => { if (e.target.dataset.veil) { persist(true); setTimeout(() => { if (!modal.contains(d)) done(); }, 0); } }, true);
+    // 3.0.0 : Échap aussi garde la fiche, comme celle d'une tâche
+    let gone = false;
+    new MutationObserver((_, obs) => { if (!d.isConnected) { obs.disconnect(); if (!gone) { persist(true); render(); } } }).observe(modal, { childList: true, subtree: true });
     // 2.9.5 : nouveau produit : la liste se recentre sur lui
     function done() { if (isNew && itemId && (S().lists[st.id])) focusItem(itemId); else render(); }
     // 2.9.5 : bouton « Scanner » de la liste : la fiche s'ouvre sur la caméra ; scan annulé avant toute saisie = fiche fermée
     if (startScan) scanProduct(p => { code = p.code; source = p.source; fillScan(p); }, () => { if (!itemId && !d.querySelector("#nm").value.trim()) close(); });
-    function persist() {
+    /** end : fiche validée ou fermée ; 3.0.0 : même sans titre, elle est alors enregistrée, sauf si rien n'est saisi. */
+    function persist(end) {
       clearTimeout(timer);
       {
-        const name = d.querySelector("#nm").value.trim(); if (!name) return;
+        const typed = d.querySelector("#nm").value.trim(), name = typed || (end === true ? tr("Sans titre") : ""); if (!name) return;
         const now = snap(); if (now === lastSnap && !pending.length) return;
         const changed = now !== lastSnap; lastSnap = now;
         const f = { name, brand: d.querySelector("#brand").value.trim(), qty: 1, unit: "piece" };
@@ -1483,7 +1489,7 @@
         const c = d.querySelector("#cat").value;
         if (c && (forceCat || c !== curCat)) setCategory(name, c);
         forceCat = false;
-        if (code) { f.code = code; if (code !== savedCode) LU.rememberProduct(st.id, { code, name, brand: f.brand, qty: f.qty, unit: f.unit, source: source || "saisie" }); savedCode = code; }
+        if (code) { f.code = code; if (code !== savedCode && typed) LU.rememberProduct(st.id, { code, name, brand: f.brand, qty: f.qty, unit: f.unit, source: source || "saisie" }); if (typed) savedCode = code; }
         if (ray) f.ray = ray;
         // la Description garde ses anciennes lignes de prix tant qu'on ne la change pas
         if (!isNew) { const cur = (itemNow(st.id, itemId) || x).brand || ""; f.brand = f.brand === withoutOldPrices(cur).trim() ? cur : [f.brand, oldPriceLines(cur)].filter(Boolean).join("\n"); }
@@ -1659,7 +1665,7 @@
     const prios = `<span class="prs">${PR.map(([p, i]) => `<button data-p="${p}" style="--c:${prio(p)[1]}" title="${prio(p)[0]}" aria-label="Priorité ${prio(p)[0].toLowerCase()}">${ic(i, "currentColor", 17)}</button>`).join("")}</span>`;
     const sep = `<i class="vsep"></i>`;
     const d = blockDialog(`${blockHead("", isNew ? "Ajouter" : "Modifier", col, "Supprimer", "Fermer")}
-      <div class="blk grow tblk"><textarea id="nm" rows="1" class="bname" maxlength="120" placeholder="Titre" autocomplete="off">${esc(x.name)}</textarea>
+      <div class="blk grow tblk"><textarea id="nm" rows="1" class="bname" maxlength="120" placeholder="Titre" autocomplete="off">${esc(titleOf(x.name))}</textarea>
         <span class="descwrap tdesc"><input type="hidden" id="brand" value="${esc(x.brand)}"><div class="descpv ntx" role="textbox" aria-multiline="true" aria-label="Description" spellcheck="true" data-ph="${esc(tr("Description"))}"></div><button class="descopen" title="Ouvrir en grand" aria-label="Ouvrir en grand">${EXPAND}</button></span></div>
       <div class="blk line">${name("req", "Demandeur", x.req, "Nom")}<span class="arw" title="demande à">${ic("arrow", BLUE, 22)}</span>${name("to", "Responsable", x.to, "Nom")}</div>
         <div class="blk line">${date("asked", "Demandé le")}${sep}${date("due", "Objectif")}${sep}${prios}</div>
@@ -1690,9 +1696,10 @@
     const later = () => { clearTimeout(timer); timer = setTimeout(persist, 800); };
     const snap = () => JSON.stringify([ti.value, q("#brand").value, q("#req").value, q("#to").value, pr, dates.due, dates.asked, col]);
     let last = snap();
-    function persist() {
+    /** end : fiche validée ou fermée ; 3.0.0 : même sans titre, elle est alors enregistrée, sauf si rien n'est saisi. */
+    function persist(end) {
       clearTimeout(timer);
-      const nm = ti.value.trim(); if (!nm) return;
+      const nm = ti.value.trim() || (end === true ? tr("Sans titre") : ""); if (!nm) return;
       const now = snap(); if (now === last && !pending.length) return;
       if (!itemId && proBlocked("item", st.id)) return;
       const changed = now !== last; last = now;
@@ -1717,12 +1724,12 @@
       if (b.dataset.x === "photo") q("#phf").click();
       if (b.dataset.x === "doc") q("#dcf").click();
       if (b.dataset.x === "color") colorDialog("Couleur", col, c => { col = c; b.querySelector("i").setAttribute("style", "background:" + swatch(c)); later(); });
-      if (b.dataset.x === "ok") { persist(); close(); render(); }
+      if (b.dataset.x === "ok") { persist(true); close(); render(); }
       if (b.dataset.x === "del") { gone = true; clearTimeout(timer); if (itemId) LU.deleteItem(st.id, itemId); close(); render(); }
     });
     // Échap ou clic à côté : rien n'est perdu
     let gone = false;
-    new MutationObserver((_, obs) => { if (!d.isConnected) { obs.disconnect(); if (!gone) { persist(); render(); } } }).observe(modal, { childList: true, subtree: true });
+    new MutationObserver((_, obs) => { if (!d.isConnected) { obs.disconnect(); if (!gone) { persist(true); render(); } } }).observe(modal, { childList: true, subtree: true });
   }
 
   // ---------- images (note, fiche d'une tâche), comme ui/NoteImages.kt
@@ -2398,7 +2405,7 @@
     const pinBtn = () => { const on = cardRegular(Object.assign({}, c, { pin })); return `<button class="icon-del" data-x="pin" aria-label="${on ? "Désépingler (descendre dans Autres)" : "Épingler dans Utilisées régulièrement"}" title="${on ? "Désépingler" : "Épingler"}">${ic(on ? "pin" : "pinoff", BLUE, 24)}</button>`; };
     const d = overlay(`<div class="dh"><h2>Carte de fidélité</h2>${pinBtn()}${isNew ? "" : `<button class="icon-del" data-x="del" aria-label="Supprimer la carte">${ic("del", "#b42318", 24)}</button>`}</div>
       ${note ? `<div class="hint">${esc(note)}</div>` : ""}
-      ${storeField(c.store)}
+      ${storeField(titleOf(c.store))}
       <label>Numéro<input type="text" id="cn" value="${esc(c.code)}" maxlength="80"></label>
       <label>Code de paiement (facultatif)<input type="text" id="cp" value="${esc(c.pay || "")}" inputmode="numeric" maxlength="12" placeholder="Chiffres seulement"></label>
       <div class="ccolor"><span>Couleur</span><button class="colbtn" data-x="color" aria-label="Couleur" title="Couleur"><i style="background:${swatch(color)}"></i></button></div>
@@ -2414,8 +2421,8 @@
       if (b.dataset.x === "cancel") { if (isNew && c.photo) LU.cardDelete(c.id); d.close(); }
       if (b.dataset.x === "del") askConfirm(`Supprimer la carte ${c.store} ?`, "", "Supprimer", () => { LU.cardDelete(c.id); d.close(); drawWallet(); });
       if (b.dataset.x === "ok") {
-        const store = d.querySelector("#store").value.trim(), code = d.querySelector("#cn").value.trim();
-        if (!store && !code && !c.photo) return;
+        const typed = d.querySelector("#store").value.trim(), store = typed || tr("Sans titre"), code = d.querySelector("#cn").value.trim();
+        if (!typed && !code && !c.photo && !d.querySelector("#cp").value) return; // 3.0.0 : une fiche incomplète s'enregistre, pas une fiche vide
         const format = code === c.code && c.code ? c.format : guessFormat(code);
         const changed = isNew || !sameStore(store, c.store);
         // magasin changé, couleur pas choisie ici : la couleur suit la nouvelle enseigne (2.7.2)
@@ -3309,7 +3316,7 @@
       // 2.9.30 : une note passe d'un groupe à l'autre (sur une note : devant elle ; sur le nom d'un groupe : à la fin)
       if (kindOfList(d.list) === "note") { LU.setLay(l); setNoteGroup(d.list, gh ? gh.parentElement.dataset.grp : target ? noteGroupOf(target.dataset.list) : MAIN); render(); return; }
       const g = gh ? gh.parentElement.dataset.grp : target ? groupOf(target.dataset.list) : sec ? null : before;
-      if (g) l.groupOf[d.list] = g; else delete l.groupOf[d.list];
+      if (g) { l.groupOf[d.list] = g; l.closed = (l.closed || []).filter(x => x !== g); } else delete l.groupOf[d.list]; // 3.0.0 : le groupe d'arrivée s'ouvre
       LU.setLay(l); if (before && !g) flashIds([d.list]);
     } else if (d.grp) {
       const sec = e.target.closest(".grp,.ngrp");
