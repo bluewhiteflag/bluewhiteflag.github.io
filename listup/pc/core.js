@@ -17,7 +17,7 @@
  */
 (function (G) {
   "use strict";
-  const VERSION = "3.0.0";
+  const VERSION = "3.1.0";
   const RELAYS = ["wss://relay.primal.net", "wss://relay.damus.io", "wss://offchain.pub", "wss://relay.snort.social", "wss://relay.nostr.net"];
   const KIND = 25050;
   const PIECE = 16000, CHUNK_OPS = 50;
@@ -173,6 +173,16 @@
     if (code === "g" || code === "ml") return [n / 1000, code === "g" ? "kg" : "l"];
     return [n, ["piece", "kg", "l"].includes(code) ? code : "piece"];
   }
+  /** 3.1.0 : pièces dans un paquet (« 3 paquets de 5 » : qty 3, pack 5) ; ne change jamais le prix, qui est celui du paquet. */
+  const readPack = (op, p) => Math.max(1, Math.round(Number(op.pk ?? p)) || 1);
+  /** 3.1.0, comme withUnit de ListDoc.kt : ancien prix sans unité : total d'un article pesé ramené au kilo, prix du paquet, ou inconnu. */
+  function withUnit(p, x, matches) {
+    if (p.unit) return p;
+    const c = /^c:([^:]*):(.*)$/.exec(p.key), from = c ? c[1] : p.item, m = matches[c ? c[2] : p.key];
+    const r = m && (m.rows || []).find(r => r.it === from && r.v), ln = r && r.ln;
+    if (ln && ln.w > 0) return Object.assign({}, p, { cents: Math.round(p.cents / ln.w), unit: ln.u === "l" ? "l" : "kg" });
+    return !x || x.unit === "piece" ? Object.assign({}, p, { unit: "piece" }) : p;
+  }
   const stCache = new Map();
   /** Dans une ancienne To do list, « personne » s'écrit ainsi : un responsable vide y veut dire « celui qui a créé la tâche ». */
   const NOBODY = "-";
@@ -184,7 +194,7 @@
     const edits = {}; // note : dernier changement du titre ou du texte, par appareil (gras « pas encore lue »)
     const products = {};
     const goneAt = new Map(), prices = new Map(); // 2.8.1 : corbeille et derniers prix
-    const items = new Map(), deleted = new Set(), removed = new Map(), members = new Map(), questions = new Map(), tickets = new Map(), goneT = new Set(), vers = {}, matches = {};
+    const items = new Map(), deleted = new Set(), removed = new Map(), members = new Map(), questions = new Map(), tickets = new Map(), goneT = new Set(), vers = {}, matches = {}, mayReturn = new Set();
     for (const op of opsSorted(L.ops)) {
       if (op.ver) vers[op.dev] = op.ver;
       const i = op.i, who = op.who || "", at = op.at || 0;
@@ -194,17 +204,18 @@
         case "kind": kind = op.kind ?? kind; break;
         case "pro": if (op.dev === creator) pro = !!op.v; break; // ListUp Pro : statut du créateur de la liste
         case "store": store = String(op.store || "").trim(); break;
-        case "product": if (i) { const [q, u] = readQty(op, 1, "piece"); products[i] = { code: i, name: op.name || "", brand: op.brand || "", qty: q, unit: u, source: op.source || "" }; } break;
+        case "product": if (i) { const [q, u] = readQty(op, 1, "piece"); products[i] = { code: i, name: op.name || "", brand: op.brand || "", qty: q, unit: u, source: op.source || "", pack: readPack(op, 1) }; } break;
         case "add": if (!items.has(i) && !deleted.has(i)) {
           const [q, u] = readQty(op, 1, "piece");
-          items.set(i, { id: i, name: op.name || "", brand: op.brand || "", qty: q, unit: u, status: ["todo", "cart", "later"].includes(op.s) ? op.s : "todo", statusBy: who, statusAt: at, order: op.c || 0, addedBy: who, addedDev: op.dev || "", ray: op.ray || "", to: op.to || "", prio: op.prio ?? 2, due: op.due || 0, req: op.req || "", addedAt: op.born > 0 ? op.born : at, asked: op.asked || 0, code: op.code || "" });
+          items.set(i, { id: i, name: op.name || "", brand: op.brand || "", qty: q, unit: u, status: ["todo", "cart", "later"].includes(op.s) ? op.s : "todo", statusBy: who, statusAt: at, order: op.c || 0, addedBy: who, addedDev: op.dev || "", ray: op.ray || "", to: op.to || "", prio: op.prio ?? 2, due: op.due || 0, req: op.req || "", addedAt: op.born > 0 ? op.born : at, asked: op.asked || 0, code: op.code || "", pack: readPack(op, 1) });
         } break;
-        case "edit": { const x = items.get(i); if (x) { const [q, u] = op.unit != null ? readQty(op, x.qty, x.unit) : [op.qty != null ? Number(op.qty) : x.qty, x.unit]; Object.assign(x, { name: op.name ?? x.name, brand: op.brand ?? x.brand, qty: q, unit: u, to: op.to ?? x.to, prio: op.prio ?? x.prio, due: op.due ?? x.due, req: op.req ?? x.req, asked: op.asked ?? x.asked, code: op.code ?? x.code }); } break; }
+        case "edit": { const x = items.get(i); if (x) { const [q, u] = op.unit != null ? readQty(op, x.qty, x.unit) : [op.qty != null ? Number(op.qty) : x.qty, x.unit]; Object.assign(x, { name: op.name ?? x.name, brand: op.brand ?? x.brand, qty: q, unit: u, to: op.to ?? x.to, prio: op.prio ?? x.prio, due: op.due ?? x.due, req: op.req ?? x.req, asked: op.asked ?? x.asked, code: op.code ?? x.code, pack: readPack(op, x.pack) }); } break; }
         case "del": if (items.has(i)) { removed.set(i, items.get(i)); goneAt.set(i, [at, who]); } items.delete(i); deleted.add(i); break;
-        case "price": { const key = i + "|" + (op.k || ""); const p = op.p ?? -1; if (p < 0) prices.delete(key); else prices.set(key, { item: i, key: op.k || "", cents: p, day: op.d || 0, store: op.s || "", at }); break; }
+        case "price": { const key = i + "|" + (op.k || ""); const p = op.p ?? -1; if (p < 0) prices.delete(key); else prices.set(key, { item: i, key: op.k || "", cents: p, day: op.d || 0, store: op.s || "", at, unit: op.u || "" }); break; }
         case "restore": { const x = removed.get(i); if (x && !items.has(i)) { items.set(i, Object.assign({}, x, { status: op.s || x.status, statusBy: who, statusAt: at })); deleted.delete(i); } break; }
         case "status": { const x = items.get(i); if (x) Object.assign(x, { status: ["todo", "cart", "later"].includes(op.s) ? op.s : "todo", statusBy: who, statusAt: at }); break; }
-        case "member": members.set(op.target, { dev: op.target, name: op.name || "", active: op.state !== "removed" }); break;
+        case "member": members.set(op.target, { dev: op.target, name: op.name || "", active: op.state !== "removed" }); mayReturn.delete(op.target); break;
+        case "invite": for (const m of members.values()) if (!m.active) mayReturn.add(m.dev); break; // 3.1.0 : nouveau lien : un participant retiré peut revenir
         case "ask": if (!questions.has(i)) questions.set(i, { id: i, who, at, text: op.text || "", item: op.item || null, answers: [] }); break;
         case "answer": { const q = questions.get(i); if (q) q.answers.push({ who, at, text: op.text || "" }); break; }
         case "unticket": tickets.delete(i); goneT.add(i); break;
@@ -230,7 +241,7 @@
       members: [...members.values()].map(m => Object.assign(m, { ver: vers[m.dev] || "" })),
       questions: [...questions.values()], tickets: [...tickets.values()], matches,
       gone: [...removed.entries()].filter(([k]) => !items.has(k)).map(([k, x]) => ({ item: x, at: (goneAt.get(k) || [0])[0], who: (goneAt.get(k) || [0, ""])[1] })),
-      prices: [...prices.values()], pro,
+      prices: [...prices.values()].map(p => withUnit(p, items.get(p.item) || removed.get(p.item), matches)), pro, mayReturn,
     };
     stCache.set(L.id, { n: L.ops.length, L, st });
     return st;
@@ -263,7 +274,7 @@
     if (kind === "shop" && st) op(id, "store", null, { store: st });
     if (S.ident.pro) op(id, "pro", null, { v: true });
     if (src) for (const x of src.items.filter(x => !onlyLater || x.status === "later"))
-      addItem(id, { name: x.name, qty: x.qty, unit: x.unit, brand: x.brand, code: x.code, ray: x.ray, born: x.addedAt, todo: kind !== "shop" ? { to: x.to, prio: x.prio, due: x.due, req: x.req || null, asked: x.asked || null } : null });
+      addItem(id, { name: x.name, qty: x.qty, unit: x.unit, brand: x.brand, code: x.code, ray: x.ray, pack: x.pack, born: x.addedAt, todo: kind !== "shop" ? { to: x.to, prio: x.prio, due: x.due, req: x.req || null, asked: x.asked || null } : null });
     listsChanged(); return id;
   }
   /** Note (2.6.4) : une liste de type « note » (titre = nom) et son texte. */
@@ -295,6 +306,7 @@
   function addItem(listId, f) {
     const id = newId(12);
     const fill = { name: f.name, qty: f.qty, unit: f.unit, brand: f.brand || "", s: "todo" };
+    if (f.pack > 1) fill.pk = f.pack;
     if (f.code) fill.code = f.code;
     if (f.ray) fill.ray = f.ray;
     if (f.born > 0) fill.born = f.born; // date de création d'origine (copie d'une autre liste)
@@ -305,6 +317,7 @@
   }
   function editItem(listId, itemId, f) {
     const fill = { name: f.name, qty: f.qty, unit: f.unit, brand: f.brand || "" };
+    if (f.pack != null) fill.pk = Math.max(1, f.pack);
     if (f.code) fill.code = f.code;
     if (f.todo) Object.assign(fill, { to: toOp(listId, f.todo.to), prio: f.todo.prio, due: f.todo.due });
     if (f.todo && f.todo.req != null) fill.req = f.todo.req;
@@ -316,11 +329,11 @@
   const rename = (listId, name) => op(listId, "name", null, { name });
   const ask = (listId, text, item) => op(listId, "ask", newId(12), item ? { text, item } : { text });
   const answer = (listId, qid, text) => op(listId, "answer", qid, { text });
-  const rememberProduct = (listId, p) => op(listId, "product", p.code, { name: p.name, brand: p.brand, qty: p.qty, unit: p.unit, source: p.source || "saisie" });
+  const rememberProduct = (listId, p) => op(listId, "product", p.code, Object.assign({ name: p.name, brand: p.brand, qty: p.qty, unit: p.unit, source: p.source || "saisie" }, p.pack > 1 ? { pk: p.pack } : {}));
   const restore = (listId, itemId, s) => op(listId, "restore", itemId, { s });
   const setMatch = (listId, ticketId, m) => op(listId, "match", ticketId, { m });
   /** 2.8.1 : prix d'un produit lu sur un ticket (« Derniers prix ») ; p = -1 : retiré. */
-  const setPrice = (listId, itemId, ticket, cents, day, store) => op(listId, "price", itemId, cents < 0 ? { k: ticket, p: -1 } : { k: ticket, p: cents, d: day, s: String(store || "").trim() });
+  const setPrice = (listId, itemId, ticket, cents, day, store, unit) => op(listId, "price", itemId, cents < 0 ? { k: ticket, p: -1 } : { k: ticket, p: cents, d: day, s: String(store || "").trim(), ...(unit ? { u: unit } : {}) });
 
   // ------------------------------------------------------------ conflits (comme ListDoc.mergeFull)
   const conflicts = []; // {listId, itemId, itemName, text, restore}
@@ -373,6 +386,8 @@
     const L = S.lists[listId]; if (!L) return "";
     const st = state(L);
     shareColors(listId, L, st, catOf);
+    // 3.1.0 : un nouveau lien permet à quelqu'un qui avait été retiré de revenir
+    if (st.members.some(m => removedFrom(L, m.dev))) op(listId, "invite");
     const link = "https://bluewhiteflag.github.io/rejoindre#" + [L.id, L.key, encodeURIComponent(st.name)].join(".");
     // lien de la liste seulement (la page du lien propose l'appli à qui ne l'a pas)
     if (document.documentElement.lang === "en") return "📋 “" + st.name + "” list on ListUp\n" + S.ident.name + " invited you:\n" + link;
@@ -428,14 +443,26 @@
     if (!parts.length) parts.push([]);
     parts.forEach((part, i) => send(p, { t: "ops", l: L.id, part: i, of: parts.length, ops: part }));
   }
-  function broadcast(L, ops) { for (const p of peers.values()) if (p.common.has(L.id) && !removedFrom(L, p.dev)) ops.forEach(o => send(p, { t: "op", l: L.id, op: o })); }
-  const removedFrom = (L, dev) => state(L).members.some(x => x.dev === dev && !x.active);
+  function broadcast(L, ops) { for (const p of peers.values()) if (p.common.has(L.id) && (!removedFrom(L, p.dev) || ops.some(o => o.t === "member" && o.state === "removed" && o.target === p.dev))) ops.forEach(o => send(p, { t: "op", l: L.id, op: o })); }
+  /** Retiré de la liste, sans nouvelle invitation depuis (3.1.0) : plus aucun échange avec lui. */
+  const removedFrom = (L, dev) => { const st = state(L); return !st.mayReturn.has(dev) && st.members.some(x => x.dev === dev && !x.active); };
+  const isJoin = (o, dev) => o.t === "member" && o.dev === dev && o.target === dev && o.state === "active";
+  /** 3.1.0, comme Repo.welcomeBack : une personne retirée revient par un nouveau lien : son arrivée est confirmée ici. */
+  function welcomeBack(L, dev, ops) {
+    const st = state(L); if (!st.mayReturn.has(dev) || !st.members.some(x => x.dev === dev && !x.active)) return;
+    const j = ops.filter(o => o && isJoin(o, dev) && !L.ops.some(x => x.id === o.id)).pop();
+    if (j) op(L.id, "member", null, { target: dev, name: j.name || "", state: "active" });
+  }
   function merge(L, ops, full) {
-    const ids = new Set(L.ops.map(o => o.id)); let n = 0; const added = [];
+    const ids = new Set(L.ops.map(o => o.id)); let n = 0, out = false; const added = [];
     for (const o of ops) if (o && o.id && !ids.has(o.id)) {
       L.ops.push(o); ids.add(o.id); n++; added.push(o);
       if (o.t === "add" && S.ident && o.dev !== S.ident.dev) arrivals[o.i] = Date.now();
-      if (o.t === "member" && S.ident && o.target === S.ident.dev && o.state === "removed") setTimeout(() => S.lists[L.id] && deleteLocal(L.id), 0);
+      if (o.t === "member" && S.ident && o.target === S.ident.dev && o.state === "removed") out = true;
+    }
+    if (out) { // 3.1.0 : un ancien retrait, avant un retour par un lien, n'efface plus la liste (le téléphone confirme le retour)
+      const dev = S.ident.dev, theirs = new Set(ops.map(o => o && o.id));
+      if (state(L).members.some(x => x.dev === dev && !x.active) && !(full && L.ops.some(o => isJoin(o, dev) && !theirs.has(o.id)))) setTimeout(() => S.lists[L.id] && deleteLocal(L.id), 0);
     }
     if (n && full) {
       const cs = findConflicts(L, ops, added);
@@ -463,10 +490,10 @@
         const key = p.dev + "|" + m.l; const buf = pendingOps.get(key) || { of: m.of, parts: new Map() };
         if (buf.of !== m.of) { buf.of = m.of; buf.parts.clear(); }
         buf.parts.set(m.part, m.ops || []); pendingOps.set(key, buf);
-        if (buf.parts.size === buf.of) { pendingOps.delete(key); merge(L, [...buf.parts.values()].flat(), true); p.common.add(L.id); }
+        if (buf.parts.size === buf.of) { pendingOps.delete(key); const all = [...buf.parts.values()].flat(); welcomeBack(L, p.dev, all); merge(L, all, true); p.common.add(L.id); }
         break;
       }
-      case "op": if (L && m.op && !removedFrom(L, p.dev)) merge(L, [m.op]); break;
+      case "op": if (L && m.op && !removedFrom(L, p.dev)) { welcomeBack(L, p.dev, [m.op]); merge(L, [m.op]); } break;
     }
   }
   function deliver(p) { while (p.ready.has(p.in)) { const t = p.ready.get(p.in); p.ready.delete(p.in); p.in++; onMessage(p, t); } p.gap = p.ready.size ? (p.gap || Date.now()) : 0; }

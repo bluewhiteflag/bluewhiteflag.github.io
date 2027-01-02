@@ -202,9 +202,10 @@
 
 
   function num(x) { if (x === Math.floor(x)) return String(x); return String(Math.round(x * 1000) / 1000).replace(".", ","); }
-  function formatQty(q, u) { return u === "kg" ? num(q) + " kg" : u === "l" ? num(q) + " L" : num(q) + (q > 1 ? " pièces" : " pièce"); }
+  /** « 3 paquets de 5 », « 2 pièces », « 1,2 kg » (3.1.0, comme formatQty de ListDoc.kt). */
+  function formatQty(q, u, pack) { return u === "kg" ? num(q) + " kg" : u === "l" ? num(q) + " L" : num(q) + (pack > 1 ? (q > 1 ? " paquets de " : " paquet de ") + pack : q > 1 ? " pièces" : " pièce"); }
   const firstLine = s => String(s || "").split("\n")[0];
-  const detail = x => formatQty(x.qty, x.unit) + (x.brand && x.brand.trim() ? " · " + firstLine(MD.plain(x.brand)) : "");
+  const detail = x => formatQty(x.qty, x.unit, x.pack) + (x.brand && x.brand.trim() ? " · " + firstLine(MD.plain(x.brand)) : "");
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   const DAY = 86400000;
   const todayUtc = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
@@ -395,8 +396,8 @@
     const out = [], seen = new Set();
     for (const st of lists().filter(l => !l.isTodo && !l.isNote)) {
       const mine = st.items.filter(i => normalize(i.name) === n), ids = new Set(mine.map(i => i.id));
-      (st.prices || []).filter(p => ids.has(p.item)).forEach(p => out.push({ cents: p.cents, day: p.day || p.at, store: p.store, list: st.name, listId: st.id, itemId: p.item, key: p.key }));
-      mine.forEach(x => String(x.brand || "").split("\n").forEach(line => { const m = OLDP.exec(line); if (m) out.push({ cents: +m[3] * 100 + +m[4], day: dayOfFr(m[1]), store: m[2] || "", list: st.name, listId: st.id, itemId: x.id, key: "", line }); }));
+      (st.prices || []).filter(p => ids.has(p.item)).forEach(p => out.push({ cents: p.cents, day: p.day || p.at, store: p.store, list: st.name, listId: st.id, itemId: p.item, key: p.key, unit: p.unit }));
+      mine.forEach(x => String(x.brand || "").split("\n").forEach(line => { const m = OLDP.exec(line); if (m) out.push({ cents: +m[3] * 100 + +m[4], day: dayOfFr(m[1]), store: m[2] || "", list: st.name, listId: st.id, itemId: x.id, key: "", line, unit: x.unit === "piece" ? "piece" : "" }); }));
     }
     // un prix et sa copie sous le même nom : une seule fois, l'original d'abord
     const isCopy = p => String(p.key || "").startsWith("c:"), roots = new Set();
@@ -408,7 +409,7 @@
   function mergePrices(listId, itemId, old) {
     const x = itemNow(listId, itemId); if (!x) return;
     const have = new Set(priceHistory(x.name).map(priceRoot));
-    for (const p of old) { const k = priceRoot(p); if (!have.has(k)) { have.add(k); LU.setPrice(listId, itemId, k, p.cents, p.day, p.store); } }
+    for (const p of old) { const k = priceRoot(p); if (!have.has(k)) { have.add(k); LU.setPrice(listId, itemId, k, p.cents, p.day, p.store, p.unit); } }
   }
   /** Un prix corrigé ou supprimé : ses copies ne doivent pas faire réapparaître l'ancien. */
   function dropPriceCopies(p) {
@@ -424,27 +425,42 @@
     if (b !== x.brand) LU.editItem(p.listId, p.itemId, { name: x.name, qty: x.qty, unit: x.unit, brand: b });
   }
   /** 2.8.2 : même clé → le prix, le jour et le magasin sont remplacés. */
-  function editPrice(p, cents, day = p.day, store = p.store) {
+  function editPrice(p, cents, day = p.day, store = p.store, unit = p.unit) {
     dropPriceCopies(p);
-    if (p.key) LU.setPrice(p.listId, p.itemId, p.key, cents, day, store);
-    else { dropOldPriceLine(p); LU.setPrice(p.listId, p.itemId, "old:" + p.day, cents, day, store); }
+    if (p.key) LU.setPrice(p.listId, p.itemId, p.key, cents, day, store, unit);
+    else { dropOldPriceLine(p); LU.setPrice(p.listId, p.itemId, "old:" + p.day, cents, day, store, unit); }
   }
   const deletePrice = p => { dropPriceCopies(p); if (p.key) LU.setPrice(p.listId, p.itemId, p.key, -1); else dropOldPriceLine(p); };
   const money = c => { const a = Math.abs(c), s = lang() === "en" ? `$${Math.floor(a / 100)}.${String(a % 100).padStart(2, "0")}` : `${Math.floor(a / 100)},${String(a % 100).padStart(2, "0")} €`; return (c < 0 ? "−" : "") + s; };
+  /** 3.1.0 : « 2,40 € la pièce », « 2,40 € le paquet » (packed), « 2,49 € le kilo » ; ancien prix dont on ne sait pas ce qu'il vaut : le prix seul. */
+  const priceOf = (c, u, packed) => money(c) + ({ piece: " " + tr(packed ? "le paquet" : "la pièce"), kg: " " + tr("le kilo"), l: " " + tr("le litre") }[u] || "");
+  const priceShort = (c, u) => money(c) + ({ kg: "/kg", l: "/L" }[u] || "");
+  /** Prix d'un paquet, d'un kilo ou d'un litre de chaque produit (id → centimes), comme Repo.unitPrices : jamais un prix dans une autre unité. */
+  function unitPrices(rows) {
+    const last = new Map(), out = new Map();
+    for (const x of rows) {
+      const k = x.unit + "|" + normalize(x.name);
+      if (!last.has(k)) { const h = priceHistory(x.name).filter(p => p.unit === x.unit); last.set(k, h.length ? h[h.length - 1].cents : null); }
+      if (last.get(k) != null) out.set(x.id, last.get(k));
+    }
+    return out;
+  }
+  const UNITS = [["piece", "Pièces"], ["kg", "Kg"], ["l", "L"]];
   const dayTxt = t => { const d = new Date(t), dd = String(d.getUTCDate()).padStart(2, "0"), mm = String(d.getUTCMonth() + 1).padStart(2, "0"); return lang() === "en" ? `${mm}/${dd}/${d.getUTCFullYear()}` : `${dd}/${mm}/${d.getUTCFullYear()}`; };
   /** 2.8.0 : fiche déjà remplie pour ce code-barres (la plus récente), sans Internet. */
   function recallByCode(code) {
     if (!code) return null;
     const x = lists().filter(l => !l.isTodo && !l.isNote).flatMap(l => l.items).filter(i => i.code === code).sort((a, b) => b.addedAt - a.addedAt)[0];
-    if (x) return { code, name: x.name, brand: x.brand, qty: x.qty, unit: x.unit, source: "fiche", ray: x.ray };
+    if (x) return { code, name: x.name, brand: x.brand, qty: x.qty, unit: x.unit, pack: x.pack, source: "fiche", ray: x.ray };
     const p = lists().map(l => l.products[code]).find(Boolean);
     return p ? Object.assign({}, p, { source: "déjà scanné" }) : null;
   }
   /** Prix : ajout à la main (2.8.1, [p] absent) ou correction (2.8.2) : prix, magasin (celui de la liste par défaut), date (aujourd'hui par défaut). */
-  function addPriceDialog(ctx, onDone, p) {
+  function addPriceDialog(ctx, onDone, p, unit0, packed) {
+    let unit = (p && p.unit) || unit0 || "piece";
     const t = new Date(), today = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
     const v0 = p ? money(p.cents).replace(/[^\d,.]/g, "") : "";
-    const d = overlay(`<h2>${p ? "Modifier le prix" : "Ajouter un prix"}</h2><label>Prix (€)<input type="text" id="pp" inputmode="decimal" maxlength="8" value="${esc(v0)}"></label>${storeField(p ? p.store : ctx.store)}
+    const d = overlay(`<h2>${p ? "Modifier le prix" : "Ajouter un prix"}</h2><label>Prix (€)<input type="text" id="pp" inputmode="decimal" maxlength="8" value="${esc(v0)}"></label><div class="chips punit">${[["piece", packed ? "Le paquet" : "La pièce"], ["kg", "Le kilo"], ["l", "Le litre"]].map(([u, l]) => `<button data-pu="${u}" class="${u === unit ? "on" : ""}">${l}</button>`).join("")}</div>${storeField(p ? p.store : ctx.store)}
       <label>Date<input type="date" id="pd" value="${isoDay(p ? p.day : today)}"></label>
       <div class="acts"><button class="btn-line" data-x="no">Annuler</button><button class="btn-grad" data-x="ok">Enregistrer</button></div>`);
     storeHint(d);
@@ -453,10 +469,10 @@
       const c = Math.round(parseFloat(i.value.replace(",", ".")) * 100); if (!(c >= 0)) return i.focus();
       const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.querySelector("#pd").value), day = m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : (p ? p.day : today);
       const store = d.querySelector("#store").value;
-      if (p) editPrice(p, c, day, store.trim()); else LU.setPrice(ctx.listId, ctx.itemId, "m:" + Math.random().toString(36).slice(2, 10), c, day, store);
-      d.close(); onDone();
+      if (p) editPrice(p, c, day, store.trim(), unit); else LU.setPrice(ctx.listId, ctx.itemId, "m:" + Math.random().toString(36).slice(2, 10), c, day, store, unit);
+      d.close(); onDone(unit);
     };
-    d.addEventListener("click", e => { const b = e.target.closest("[data-x]"); if (!b) return; if (b.dataset.x === "ok") go(); else d.close(); });
+    d.addEventListener("click", e => { const u = e.target.closest("[data-pu]"); if (u) { unit = u.dataset.pu; d.querySelectorAll("[data-pu]").forEach(y => y.classList.toggle("on", y === u)); } const b = e.target.closest("[data-x]"); if (!b) return; if (b.dataset.x === "ok") go(); else d.close(); });
     i.addEventListener("keydown", e => { if (e.key === "Enter") go(); if (e.key === "Escape") d.close(); });
   }
   /** Graduations rondes (en centimes) de la courbe, comme data/PriceScale.kt. */
@@ -467,11 +483,18 @@
       if (last - first <= 5) return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
     }
   }
-  function priceChart(name, onChange, ctx) {
-    let pts = priceHistory(name), sel = pts.length - 1;
+  function priceChart(name, onChange, ctx, unit, packed) {
+    // 3.1.0 : une courbe par unité, jamais un prix au kilo et un prix au paquet sur la même
+    let pts, sel, units, want = unit || "piece", shown;
+    const load = () => {
+      const h = priceHistory(name), rank = u => { const i = UNITS.findIndex(x => x[0] === u); return i < 0 ? 9 : i; };
+      units = [...new Set(h.map(p => p.unit))].sort((a, b) => rank(a) - rank(b));
+      shown = units.includes(want) ? want : units[0]; pts = h.filter(p => p.unit === shown);
+    };
+    load(); sel = pts.length - 1;
     const d = overlay(`<div class="dh"><h2>Derniers prix<small style="display:block;font-size:13px;color:#5d6680;font-weight:400">${esc(name)}</small></h2><button class="icon-del" data-x="x" aria-label="Fermer" title="Fermer">${ic("x", "#4a5370", 24)}</button></div><div id="pc-body"></div>`, "prices");
     const draw = () => {
-      const add = ctx ? `<button class="btn-line addp" data-x="padd">${ic("plus", BLUE, 22)}Ajouter un prix</button>` : "";
+      const add = (ctx ? `<button class="btn-line addp" data-x="padd">${ic("plus", BLUE, 22)}Ajouter un prix</button>` : "") + (units.length > 1 ? `<div class="chips punit">${units.map(u => `<button data-un="${u}" class="${u === shown ? "on" : ""}">${(UNITS.find(x => x[0] === u) || [0, "Autres"])[1]}</button>`).join("")}</div>` : "");
       if (!pts.length) { d.querySelector("#pc-body").innerHTML = add + `<div class="muted">Aucun prix relevé.</div>`; return; }
       // 2.9.17 : barres horizontales à des prix ronds, étiquettes sur le plus haut (rouge) et le plus bas (vert)
       const lo = Math.min(...pts.map(p => p.cents)), hi = Math.max(...pts.map(p => p.cents)), W = 520, H = 250, ticks = priceTicks(lo, hi);
@@ -487,19 +510,20 @@
       const path = pts.map((p, i) => (i ? "L" : "M") + xy(i).join(",")).join(" ");
       const p = pts[sel];
       d.querySelector("#pc-body").innerHTML = add + `<svg viewBox="0 0 ${W} ${H}" class="pchart">${grid}<path d="${path}"/>${pts.map((_, i) => `<circle data-pt="${i}" cx="${xy(i)[0]}" cy="${xy(i)[1]}" r="${i === sel ? 8 : 6}" class="${i === sel ? "on" : ""}"/>`).join("")}${tags}</svg>
-        <div class="pcsel"><div style="flex:1;display:flex;flex-direction:column"><b>${money(p.cents)}</b><span>${esc([dayTxt(p.day), p.store].filter(Boolean).join(" · "))}</span><small>${esc(p.list)}</small></div><button class="icon-del" data-x="pedit" aria-label="Modifier" title="Modifier">${ic("edit", BLUE, 22)}</button><button class="icon-del" data-x="pdel" aria-label="Supprimer ce prix" title="Supprimer ce prix">${ic("del", "#b42318", 22)}</button></div>
-        <div class="pclist">${pts.map((q, i) => [q, i]).reverse().map(([q, i]) => `<button data-pt="${i}" class="${i === sel ? "on" : ""}"><span>${dayTxt(q.day)}</span><span>${esc(q.store)}</span><b>${money(q.cents)}</b></button>`).join("")}</div>
+        <div class="pcsel"><div style="flex:1;display:flex;flex-direction:column"><b>${priceOf(p.cents, p.unit, packed)}</b><span>${esc([dayTxt(p.day), p.store].filter(Boolean).join(" · "))}</span><small>${esc(p.list)}</small></div><button class="icon-del" data-x="pedit" aria-label="Modifier" title="Modifier">${ic("edit", BLUE, 22)}</button><button class="icon-del" data-x="pdel" aria-label="Supprimer ce prix" title="Supprimer ce prix">${ic("del", "#b42318", 22)}</button></div>
+        <div class="pclist">${pts.map((q, i) => [q, i]).reverse().map(([q, i]) => `<button data-pt="${i}" class="${i === sel ? "on" : ""}"><span>${dayTxt(q.day)}</span><span>${esc(q.store)}</span><b>${priceShort(q.cents, q.unit)}</b></button>`).join("")}</div>
         <div class="muted">Les prix se relèvent avec « Reconnaître les produits » sur la photo d’un ticket, ou s’ajoutent à la main. Touchez un point pour le corriger ou le supprimer.</div>`;
     };
     draw();
-    const reload = () => { pts = priceHistory(name); sel = Math.min(sel, pts.length - 1); draw(); if (onChange) onChange(); };
+    const reload = u => { if (u) want = u; load(); sel = Math.min(sel, pts.length - 1); draw(); if (onChange) onChange(); };
     d.addEventListener("click", e => {
       const t = e.target.closest("[data-pt]"); if (t) { sel = +t.dataset.pt; draw(); }
+      const un = e.target.closest("[data-un]"); if (un) { want = un.dataset.un; load(); sel = pts.length - 1; draw(); }
       if (e.target.closest("[data-x='x']")) d.close();
-      if (e.target.closest("[data-x='padd']")) return addPriceDialog(ctx, () => { pts = priceHistory(name); sel = pts.length - 1; draw(); if (onChange) onChange(); });
+      if (e.target.closest("[data-x='padd']")) return addPriceDialog(ctx, u => { want = u; load(); sel = pts.length - 1; draw(); if (onChange) onChange(); }, null, unit, packed);
       const p = pts[sel]; if (!p) return;
-      if (e.target.closest("[data-x='pedit']")) addPriceDialog(null, reload, p);
-      if (e.target.closest("[data-x='pdel']")) askConfirm("Supprimer ce prix ?", [money(p.cents), dayTxt(p.day), p.store].filter(Boolean).join(" · "), "Supprimer", () => { deletePrice(p); reload(); });
+      if (e.target.closest("[data-x='pedit']")) addPriceDialog(null, reload, p, unit, packed);
+      if (e.target.closest("[data-x='pdel']")) askConfirm("Supprimer ce prix ?", [priceShort(p.cents, p.unit), dayTxt(p.day), p.store].filter(Boolean).join(" · "), "Supprimer", () => { deletePrice(p); reload(); });
     });
   }
   const displayName = st => st.name === "Liste" ? (S().names[st.id] || st.name) : st.name;
@@ -701,7 +725,8 @@
 
   function buttons(x, st, status) {
     const unread = LU.unread(st).filter(u => u[1] === x.id).length;
-    const msg = !isShared(st) ? "" : `<button class="rb msg" data-act="chatitem" data-id="${x.id}" aria-label="Messages sur ${esc(x.name)}">${ic("msg", BLUE, 24)}${unread ? `<span class="badge">${unread}</span>` : ""}</button>`;
+    const some = st.questions.some(q => q.item === x.id); // 3.1.0 : aucun fond ; icône pleine s'il y a déjà des messages
+    const msg = !isShared(st) ? "" : `<button class="rb msg ${some ? "some" : ""}" data-act="chatitem" data-id="${x.id}" aria-label="Messages sur ${esc(x.name)}">${ic("msg", BLUE, 24)}${unread ? `<span class="badge">${unread}</span>` : ""}</button>`;
     if (status === "todo") return msg +
       `<button class="rb later" data-act="${st.isTodo ? "postpone" : "status"}" data-id="${x.id}" data-v="later" aria-label="Reporter ${esc(x.name)}">${ic("later", "#c46a12", 24)}</button>` +
       `<button class="rb ok" data-act="status" data-id="${x.id}" data-v="cart" aria-label="${st.isTodo ? "Fait" : "Pris"} : ${esc(x.name)}">${ic("ok", "#fff", 24)}</button>`;
@@ -747,12 +772,10 @@
     // 2.7.4 : plus jamais de catégorie vide affichée
     const cs = status === "todo" ? cats().filter(c => byCat.has(c)) : [...byCat.keys()].sort((a, b) => catIndex(a) - catIndex(b));
     const keys = cs.map(c => ui.tab + "|" + c);
-    // 2.9.3 : prix de chaque ligne (comme Repo.linePrices) : dernier prix connu × quantité en pièces, jamais multiplié en kg ou L ;
+    // 2.9.3 : prix de chaque ligne (comme Repo.linePrices) ; 3.1.0 : dernier prix dans l'unité de la ligne (paquet, kilo, litre) × quantité ;
     // l'estimation du ticket (2.8.3) en est la somme
-    const last = new Map();
-    for (const x of rows) { const k = normalize(x.name); if (k && !last.has(k)) { const h = priceHistory(x.name); last.set(k, h.length ? h.reduce((a, b) => (b.day || 0) >= (a.day || 0) ? b : a).cents : null); } }
-    const lp = new Map();
-    for (const x of rows) { const c = last.get(normalize(x.name)); if (c != null) lp.set(x.id, x.unit === "piece" ? Math.round(c * Math.max(+x.qty || 0, 0)) : c); }
+    const each = unitPrices(rows), lp = new Map();
+    for (const x of rows) if (each.has(x.id)) lp.set(x.id, Math.round(each.get(x.id) * Math.max(+x.qty || 0, 0)));
     const priced = [...lp.values()], n = rows.length, p = priced.length;
     const label = `<b>${n}</b> ` + (!p ? `produit${n > 1 ? "s" : ""}`
       : `produit${n > 1 ? "s" : ""} pour <b>${money(priced.reduce((a, c) => a + c, 0))}</b>` + (p < n ? ` <small class="est">(${p} article${p > 1 ? "s" : ""})</small>` : ""));
@@ -765,7 +788,7 @@
       const xs = byCat.get(c) || [], k = ui.tab + "|" + c, shut = closed.has(k);
       const hasNew = xs.some(x => hl.has(x.id));
       html += `<section class="cat" data-cat="${esc(c)}"><div class="ch ${shut && hasNew ? "hl" : ""}" draggable="true" data-act="fold" data-v="${esc(k)}" data-catdrag="${esc(c)}">${ic(shut ? "right" : "down", BLUE, 18)}${esc(tr(c).toUpperCase())} · ${xs.length}<button class="more catmore" data-act="catmenu" data-v="${esc(c)}" aria-label="Gérer la catégorie ${esc(c)}" title="Couleur de la catégorie">${ic("moreh", BLUE, 22)}</button></div>`;
-      if (!shut) html += xs.map(x => row(x, st, status, hl, `<span>${esc(detail(x))}</span>` + (status === "todo" ? "" :
+      if (!shut) html += xs.map(x => row(x, st, status, hl, `<span>${esc(detail(x))}</span>` + (status === "todo" ? (each.has(x.id) ? `<span>${priceOf(each.get(x.id), x.unit, x.pack > 1)}</span>` : "") :
         `<span style="color:${status === "cart" ? BLUE : "#a4510b"}">${status === "cart" ? "Pris par " : "Reporté par "}${esc(byName(x))} · ${hourOf(x.statusAt)}</span>`), null, lp.get(x.id))).join("");
       html += `</section>`;
     }
@@ -1354,8 +1377,9 @@
   function itemDialog(st, x, startScan) {
     if (st.isTodo) return taskDialog(st, x);
     const isNew = !x;
-    x = x || { name: "", qty: 1, unit: "piece", brand: "" };
-    let unit = x.unit;
+    x = x || { name: "", qty: 1, unit: "piece", brand: "", pack: 1 };
+    // 3.1.0 : quantité et pièces par paquet, aux roulettes (05a-blocs.js), à 1 au départ
+    let unit = x.unit, qty = +x.qty > 0 ? +x.qty : 1, pack = x.pack || 1;
     const curCat = isNew ? "" : categoryOf(x);
     let col = isNew ? null : LU.colOf(LU.colKey.item(st.id, x.id));
     // 2.8.0 : enregistrement continu (plus de bouton Valider) ; la croix ferme, la corbeille jette (restaurable depuis la Corbeille)
@@ -1365,8 +1389,7 @@
       ${descField("brand", "Description", withoutOldPrices(x.brand))}
       <div class="frow"><label class="fld fcat"><span class="flab">Catégorie</span><select id="cat"><option value="">${isNew ? "Automatique" : ""}</option>${cats().map(c => `<option ${c === curCat ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="+new">+ Nouvelle catégorie…</option></select></label><div class="fld" id="lastp"></div></div>
       <div class="sugg" id="sugg"></div>
-        <div style="display:flex;gap:12px;align-items:center"><label class="fld" style="width:120px"><span class="flab">Quantité</span><input type="number" id="qty" min="0" step="any" value="${esc(num(x.qty).replace(",", "."))}"></label>
-        <div class="chips" id="unit">${[["piece", "Pièces"], ["kg", "Kg"], ["l", "L"]].map(([u, l]) => `<button data-u="${u}" class="${u === unit ? "on" : ""}">${l}</button>`).join("")}</div></div>
+        <div class="chips punit" id="unit">${UNITS.map(([u, l]) => `<button data-u="${u}">${l}</button>`).join("")}</div><div class="qwheels" id="qw"></div>
       <div class="phrow"><div class="fld box"><span class="flab">Photos et documents</span><div class="phs" id="phs"></div></div><button class="colwide" data-x="color"><i style="background:${swatch(col)}"></i>Couleur</button></div>
       `);
     d.classList.add("fiche");
@@ -1375,25 +1398,29 @@
     const showDesc = wireDesc(d, "brand", () => d.querySelector("#nm").value.trim() || "Description", v => { showSugg(v); persist(); });
     // propositions : un produit déjà utilisé remplit tous les champs
     let code = "", source = "", ray = "";
+    const kept = {};
+    const drawQty = () => {
+      d.querySelectorAll("#unit button").forEach(y => y.classList.toggle("on", y.dataset.u === unit));
+      qtyWheels(d.querySelector("#qw"), unit, qty, pack, (q, p) => { qty = q; pack = p; later(); });
+    };
     // 2.8.0 : derniers prix relevés sur les tickets (clic : courbe)
     const drawLast = () => {
       const box = d.querySelector("#lastp");
-      const h = priceHistory(d.querySelector("#nm").value.trim()), last = h[h.length - 1];
+      const h = priceHistory(d.querySelector("#nm").value.trim()), last = h.filter(p => p.unit === unit).pop() || h[h.length - 1];
       // 2.8.2 : toujours présent, « Aucun prix » s'il n'y en a pas ; 2.8.3 : plus de + (ajout dans la courbe)
-      box.innerHTML = `<span class="flab">Derniers prix</span><button class="lastp ffield" data-x="prices"><span>${last ? `<b>${esc([money(last.cents), dayTxt(last.day), last.store].filter(Boolean).join(" · "))}</b>` : `<b class="nop">Aucun prix</b>`}</span>${h.length > 1 ? `<i>${h.length}</i>` : ""}${ic("chart", BLUE, 22)}</button>`;
+      box.innerHTML = `<span class="flab">Derniers prix</span><button class="lastp ffield" data-x="prices"><span>${last ? `<b>${esc([priceShort(last.cents, last.unit), dayTxt(last.day), last.store].filter(Boolean).join(" · "))}</b>` : `<b class="nop">Aucun prix</b>`}</span>${h.length > 1 ? `<i>${h.length}</i>` : ""}${ic("chart", BLUE, 22)}</button>`;
     };
     drawLast();
-    /** 2.8.0 : produit lu par un code-barres : poids ou volume dans la Description, unité Pièces, curseur dans Quantité. */
+    /** 2.8.0 : produit lu par un code-barres : poids ou volume dans la Description, 1 paquet. */
     const fillScan = p => {
       if (p.source === "fiche") fill(p);
       else {
         d.querySelector("#nm").value = p.name;
         d.querySelector("#brand").value = [String(p.brand || "").trim(), p.unit && p.unit !== "piece" ? formatQty(p.qty, p.unit) : ""].filter(Boolean).join(" · "); showDesc();
-        d.querySelector("#qty").value = ""; unit = "piece"; d.querySelectorAll("#unit button").forEach(y => y.classList.toggle("on", y.dataset.u === unit));
+        qty = 1; pack = 1; unit = "piece"; drawQty();
         if (p.ray) ray = p.ray;
         d.querySelector("#sugg").innerHTML = "";
       }
-      setTimeout(() => d.querySelector("#qty").focus(), 50);
       later();
     };
     /**
@@ -1417,13 +1444,13 @@
     };
     const fill = p => {
       d.querySelector("#nm").value = p.name; d.querySelector("#brand").value = p.brand || ""; showDesc();
-      d.querySelector("#qty").value = num(p.qty || 1).replace(",", "."); unit = p.unit || "piece"; d.querySelectorAll("#unit button").forEach(y => y.classList.toggle("on", y.dataset.u === unit)); if (p.ray) ray = p.ray;
+      qty = p.qty || 1; pack = p.pack || 1; unit = p.unit || "piece"; drawQty(); if (p.ray) ray = p.ray;
       d.querySelector("#sugg").innerHTML = "";
     };
     let sugg = [];
     const showSugg = q => {
       sugg = suggestions(q).filter(p => !(p.name === d.querySelector("#nm").value && (p.brand || "") === d.querySelector("#brand").value));
-      d.querySelector("#sugg").innerHTML = sugg.map((p, i) => `<button data-sg="${i}"><b>${esc(p.name)}</b>${p.brand ? `<small>${esc(firstLine(MD.plain(p.brand)))}</small>` : ""}<small>${esc(formatQty(p.qty, p.unit))}</small></button>`).join("");
+      d.querySelector("#sugg").innerHTML = sugg.map((p, i) => `<button data-sg="${i}"><b>${esc(p.name)}</b>${p.brand ? `<small>${esc(firstLine(MD.plain(p.brand)))}</small>` : ""}<small>${esc(formatQty(p.qty, p.unit, p.pack))}</small></button>`).join("");
     };
     d.querySelector("#nm").addEventListener("input", e => showSugg(e.target.value));
     // photos et documents du produit
@@ -1449,12 +1476,12 @@
     });
     d.addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return;
-      if (b.dataset.u) { unit = b.dataset.u; d.querySelectorAll("#unit button").forEach(y => y.classList.toggle("on", y === b)); }
+      if (b.dataset.u && b.dataset.u !== unit) { kept[unit] = qty; unit = b.dataset.u; qty = kept[unit] || 1; drawQty(); drawLast(); } // y revenir rend sa quantité
       if (b.dataset.sg) fill(sugg[+b.dataset.sg]);
       if (b.dataset.x === "scan") scanProduct(replaceScan, null, true);
       if (b.dataset.x === "addph") d.querySelector("#phf").click();
       if (b.dataset.doc) { const t = st.tickets.find(t => t.id === b.dataset.doc); if (t) openDoc(st, t); }
-      if (b.dataset.x === "prices") { persist(); priceChart(d.querySelector("#nm").value.trim(), drawLast, itemId ? { listId: st.id, itemId, store: st.store } : null); }
+      if (b.dataset.x === "prices") { persist(); priceChart(d.querySelector("#nm").value.trim(), drawLast, itemId ? { listId: st.id, itemId, store: st.store } : null, unit, pack > 1); }
       if (b.dataset.x === "color") colorDialog("Couleur", col, c => { col = c; b.querySelector("i").setAttribute("style", "background:" + swatch(c)); later(); });
       if (b.dataset.x === "cancel") { persist(true); close(); done(); }
       if (b.dataset.x === "del") { gone = true; clearTimeout(timer); if (itemId) LU.deleteItem(st.id, itemId); close(); render(); }
@@ -1465,7 +1492,8 @@
     const later = () => { clearTimeout(timer); timer = setTimeout(persist, 800); };
     d.addEventListener("input", e => { later(); if (e.target.id === "nm") drawLast(); });
     d.addEventListener("change", later);
-    const snap = () => JSON.stringify([...d.querySelectorAll("input,select,textarea")].map(e => e.value).concat([code, unit, col]));
+    const snap = () => JSON.stringify([...d.querySelectorAll("input,select,textarea")].map(e => e.value).concat([code, unit, qty, pack, col]));
+    drawQty();
     lastSnap = snap();
     modal.querySelector(".veil").addEventListener("mousedown", e => { if (e.target.dataset.veil) { persist(true); setTimeout(() => { if (!modal.contains(d)) done(); }, 0); } }, true);
     // 3.0.0 : Échap aussi garde la fiche, comme celle d'une tâche
@@ -1483,13 +1511,11 @@
         const now = snap(); if (now === lastSnap && !pending.length) return;
         const changed = now !== lastSnap; lastSnap = now;
         const f = { name, brand: d.querySelector("#brand").value.trim(), qty: 1, unit: "piece" };
-        const q = parseFloat(String(d.querySelector("#qty").value).replace(",", "."));
-        // 2.9.19 : nouveau produit sans quantité : 1 pièce, même si Kg ou L était choisi
-        f.qty = q > 0 ? q : 1; f.unit = isNew && isNaN(q) ? "piece" : unit;
+        f.qty = qty; f.unit = unit; f.pack = unit === "piece" ? pack : 1;
         const c = d.querySelector("#cat").value;
         if (c && (forceCat || c !== curCat)) setCategory(name, c);
         forceCat = false;
-        if (code) { f.code = code; if (code !== savedCode && typed) LU.rememberProduct(st.id, { code, name, brand: f.brand, qty: f.qty, unit: f.unit, source: source || "saisie" }); if (typed) savedCode = code; }
+        if (code) { f.code = code; if (code !== savedCode && typed) LU.rememberProduct(st.id, { code, name, brand: f.brand, qty: f.qty, unit: f.unit, pack: f.pack, source: source || "saisie" }); if (typed) savedCode = code; }
         if (ray) f.ray = ray;
         // la Description garde ses anciennes lignes de prix tant qu'on ne la change pas
         if (!isNew) { const cur = (itemNow(st.id, itemId) || x).brand || ""; f.brand = f.brand === withoutOldPrices(cur).trim() ? cur : [f.brand, oldPriceLines(cur)].filter(Boolean).join("\n"); }
@@ -1800,6 +1826,76 @@
           <span class="nm"><b>${raw(displayName(l))}</b><small>${l.store ? storePill(l.store) + " " : ""}${esc((left ? `${left} à prendre` : `${got} pris`) + " · " + l.members.filter(m => m.active).map(m => m.name).join(", "))}</small></span>
           <button class="more" data-act="listmenu" data-id="${l.id}" aria-label="Gérer ${nm}">${ic("more", "#5d6680", 20)}</button></div>`;
       }).join("") || `<div class="empty">Aucune liste archivée.</div>`}</div>`;
+  }
+
+  // ------------------------------------------------------------ 3.1.0 : roulettes de la quantité (comme ui/QtyWheel.kt)
+  const QSTEP = { piece: 1, kg: 0.1, l: 0.25 };
+  const qtyText = v => lang() === "en" ? num(v).replace(",", ".") : num(v);
+  /** Une roulette (kg, L), ou deux : « 3 pièces . » (pas de paquet), « 3 paquets de 5 », dans box ; onChange(quantité, pièces par paquet). */
+  function qtyWheels(box, unit, qty, pack, onChange) {
+    const pk = unit === "piece";
+    box.innerHTML = `<div class="qw" data-k="q"></div><span class="w1${pk ? " wpk" : ""}" data-w="${pk ? tr("paquets de") : ""}"></span>${pk ? `<div class="qw" data-k="p"></div>` : ""}`;
+    const words = () => {
+      box.querySelector(".w1").textContent = tr(pk ? (pack > 1 ? (qty > 1 ? "paquets de" : "paquet de") : qty > 1 ? "pièces" : "pièce") : unit === "kg" ? "kg" : "L");
+    };
+    qtyWheel(box.querySelector('[data-k="q"]'), qty, QSTEP[unit], pk ? 100 : 20, "Quantité", v => { qty = v; words(); onChange(qty, pack); });
+    if (pk) qtyWheel(box.querySelector('[data-k="p"]'), pack, 1, 100, "Pièces par paquet", v => { pack = v; words(); onChange(qty, pack); }, true);
+    words();
+  }
+  /** Le pointeur parti de la roulette la garde, même très loin d'elle ; le centre ouvre la saisie, le haut ou le bas change d'un cran. */
+  function qtyWheel(el, value, step, max, label, onChange, dot) {
+    const show = v => dot && v === 1 ? "." : qtyText(v); // dot : 1 s'écrit « . » (pas de paquet)
+    const ROW = 22, whole = step === 1;
+    let pos = value / step, drag = null, raf = 0, typing = false;
+    const last = () => Math.floor(Math.max(max, value) / step + 1e-6), at = k => Math.round(k * step * 1000) / 1000;
+    const clamp = p => Math.min(last(), Math.max(1, p));
+    Object.assign(el, { tabIndex: 0 }); el.setAttribute("role", "slider"); el.setAttribute("aria-label", tr(label));
+    const set = v => { if (Math.abs(v - value) > 1e-9) { value = v; onChange(v); } };
+    const draw = () => {
+      el.setAttribute("aria-valuemin", at(1)); el.setAttribute("aria-valuemax", at(last())); el.setAttribute("aria-valuenow", value); el.setAttribute("aria-valuetext", qtyText(value));
+      if (typing) return;
+      // valeur entre deux crans (0,850 kg d'un ticket) : écrite telle quelle au centre, entre ses deux voisines
+      const still = !drag && !raf, f = Math.floor(pos + 1e-6), exact = still && Math.abs(value / step - Math.round(value / step)) > 1e-3;
+      const rows = exact ? [[f, -1], [null, 0], [f + 1, 1]] : [-2, -1, 0, 1, 2, 3].map(i => [f + i, f + i - pos]);
+      el.innerHTML = rows.filter(([k]) => k == null || (k >= 1 && (exact || k <= last()))).map(([k, d]) => { const s = show(k == null ? value : at(k)); return `<b class="${Math.abs(d) < .5 ? "on" : ""}${s.length > 4 ? " long" : ""}" style="top:${(1 + d) * ROW}px">${s}</b>`; }).join("");
+    };
+    const go = to => {
+      cancelAnimationFrame(raf); const a = pos, b = clamp(Math.round(to)), t0 = performance.now();
+      set(at(b)); // gardé tout de suite : la fiche peut se fermer pendant que la roulette finit de tourner
+      const tick = now => { const t = Math.min(1, (now - t0) / 220), e = 1 - (1 - t) ** 3; pos = a + (b - a) * e; raf = t < 1 && el.isConnected ? requestAnimationFrame(tick) : 0; if (!raf) pos = b; draw(); };
+      raf = requestAnimationFrame(tick);
+    };
+    const type = () => {
+      typing = true; el.innerHTML = `<input type="text" inputmode="${whole ? "numeric" : "decimal"}" maxlength="6" value="${dot && value === 1 ? "" : qtyText(value)}" aria-label="${esc(tr(label))}">`;
+      const i = el.querySelector("input"); i.focus(); i.select();
+      const end = ok => { if (!typing) return; typing = false; const v = parseFloat(i.value.replace(",", ".")); if (ok && v > 0 && v < 10000) set(whole ? Math.max(1, Math.round(v)) : Math.round(v * 1000) / 1000); pos = value / step; draw(); };
+      i.onblur = () => end(true);
+      i.oninput = e => { e.stopPropagation(); const v = parseFloat(i.value.replace(",", ".")); if (v > 0 && v < 10000) set(whole ? Math.max(1, Math.round(v)) : Math.round(v * 1000) / 1000); };
+      i.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); end(true); el.focus(); } };
+    };
+    el.onpointerdown = e => {
+      if (typing) return;
+      e.preventDefault(); el.focus(); cancelAnimationFrame(raf); raf = 0;
+      pos = Math.round(pos); drag = { y: e.clientY, p: pos, l: e.clientY, t: e.timeStamp, v: 0, far: false }; try { el.setPointerCapture(e.pointerId); } catch {}
+    };
+    el.onpointermove = e => {
+      if (!drag) return; const dy = e.clientY - drag.y; if (!drag.far && Math.abs(dy) < 4) return; drag.far = true;
+      const dt = e.timeStamp - drag.t; if (dt > 0) { drag.v = .6 * drag.v + .4 * (drag.l - e.clientY) / dt; drag.l = e.clientY; drag.t = e.timeStamp; }
+      pos = clamp(drag.p - dy / ROW); set(at(Math.round(pos))); draw();
+    };
+    el.onpointerup = e => {
+      if (!drag) return; const g = drag; drag = null;
+      if (g.far) return go(pos + Math.max(-4, Math.min(4, (e.timeStamp - g.t > 80 ? 0 : g.v) * 160 / ROW)));
+      const y = e.clientY - el.getBoundingClientRect().top;
+      if (y < ROW) go(pos - 1); else if (y > 2 * ROW) go(pos + 1); else type();
+    };
+    el.onpointercancel = () => { if (drag) { drag = null; go(pos); } };
+    el.onwheel = e => { if (typing) return; e.preventDefault(); go((raf ? value / step : pos) + Math.sign(e.deltaY)); };
+    el.onkeydown = e => {
+      if (typing) return; const k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (k) { e.preventDefault(); go(Math.round(value / step) + k); } else if (e.key === "Enter" || /^\d$/.test(e.key)) { e.preventDefault(); type(); if (e.key !== "Enter") { const i = el.querySelector("input"); i.value = e.key; i.oninput(e); } }
+    };
+    draw();
   }
   // ------------------------------------------------------------ Corbeille : éléments jetés d'un type (2.8.0, comme ThrownPage)
   function thrownView(k) {
@@ -2171,7 +2267,7 @@
         if (b.dataset.x === "manual") { d.close(); if (!found.length && (ended || !confirm)) cb({ code, name: "", brand: "", qty: 1, unit: "piece", source: "saisie" }); }
       });
       let found = [], ended = false;
-      const label = p => [firstLine(MD.plain(p.brand || "")), formatQty(p.qty, p.unit), p.source === "fiche" ? "déjà scanné" : p.source].filter(Boolean).join(" · ");
+      const label = p => [firstLine(MD.plain(p.brand || "")), formatQty(p.qty, p.unit, p.pack), p.source === "fiche" ? "déjà scanné" : p.source].filter(Boolean).join(" · ");
       async function run() {
         found = []; ended = false;
         if (known) { found = [known]; ended = true; return choice({}); }
@@ -3058,7 +3154,7 @@
     try { boxes = await ocrBoxes(b, isPdf(t)); } catch { boxes = null; }
     ui.reading = false; render();
     if (!boxes) { toast("Lecture impossible dans ce navigateur."); return; }
-    const r = LUReceipt.parse(LUReceipt.rows(boxes));
+    const r = LUReceipt.parse(LUReceipt.rows(boxes), n => guess(n) === "Fruits et légumes");
     if (!r.lines.length) { toast(isPdf(t) ? "Aucun article avec un prix n’a été lu dans ce document." : "Aucun article avec un prix n’a été lu. Reprenez le ticket en photo, de près, bien à plat et éclairé."); return; }
     const cur = curList() && curList().id === st.id ? curList() : st;
     const taken = new Set(Object.values(cur.matches || {}).flatMap(m => (m.rows || []).filter(x => x.v && x.it).map(x => x.it)));
@@ -3100,19 +3196,20 @@
       } else if (r.on && !r.v && r.ln) { // valider (2.7.11 : nom du côté coché ; prix et magasin toujours du ticket)
         const name = capS(String(LUReceipt.kept(r) || "").trim()) || capS(String(r.n || "").trim()) || r.ln.n;
         // 2.8.0 : le prix va dans « Derniers prix » (op price), plus dans la Description
-        // 2.9.4 : prix d'une pièce (jamais divisé au kg ou au L) ; quantité du ticket (pièces, ou poids d'un article pesé)
-        const cents = Math.round(LUReceipt.each(r.ln) * 100), day = dayOfFr(m.d);
+        // 2.9.4 : quantité du ticket (paquets, ou poids d'un article pesé) ; 3.1.0 : prix d'un paquet, d'un kilo ou d'un litre
+        if (r.it && x) r.ln = LUReceipt.inUnitOf(r.ln, x);
+        const cents = Math.round(LUReceipt.each(r.ln) * 100), day = dayOfFr(m.d), pu = LUReceipt.unitOf(r.ln);
         if (r.it && x) {
-          const [q, u] = r.ln.w > 0 ? [r.ln.w, r.ln.u === "l" ? "l" : "kg"] : x.unit === "piece" ? [r.ln.q || 1, "piece"] : [x.qty, x.unit];
+          const [q, u] = r.ln.w > 0 ? [r.ln.w, r.ln.u === "l" ? "l" : "kg"] : [r.ln.q || 1, "piece"];
           LU.editItem(listId, x.id, { name, qty: q, unit: u, brand: x.brand || "" });
           if (q !== x.qty || u !== x.unit) r.oq = x.qty + "|" + x.unit; else delete r.oq;
-          LU.setPrice(listId, x.id, ticketId, cents, day, m.s);
+          LU.setPrice(listId, x.id, ticketId, cents, day, m.s, pu);
           if (categoryOf(x) === OTHER) { const g = guess(r.ln.n); if (g) setCategory(name, g); }
           Object.assign(r, { v: true, o: x.name, a: name }); delete r.no; done++;
         } else {
           const id = LU.addItem(listId, r.ln.w > 0 ? { name, qty: r.ln.w, unit: r.ln.u === "l" ? "l" : "kg", brand: "" } : { name, qty: r.ln.q || 1, unit: "piece", brand: "" });
           LU.setStatus(listId, id, "cart");
-          LU.setPrice(listId, id, ticketId, cents, day, m.s);
+          LU.setPrice(listId, id, ticketId, cents, day, m.s, pu);
           Object.assign(r, { it: id, f: true, n: name, v: true, a: name }); delete r.no; added++;
         }
       } else if (r.on && r.v && x && String(LUReceipt.kept(r) || "").trim() && String(LUReceipt.kept(r)).trim() !== r.a) { // validée, nom corrigé ou autre côté coché ensuite
@@ -3124,7 +3221,7 @@
       // validée dont le prix a été corrigé ici (seul endroit où un prix se modifie)
       if (r.on && r.v && r.ln && r.it) {
         const cur = (st.prices || []).find(p => p.item === r.it && p.key === ticketId), c = Math.round(LUReceipt.each(r.ln) * 100);
-        if (cur && cur.cents !== c) LU.setPrice(listId, r.it, ticketId, c, dayOfFr(m.d), m.s);
+        if (cur && cur.cents !== c) LU.setPrice(listId, r.it, ticketId, c, dayOfFr(m.d), m.s, LUReceipt.unitOf(r.ln));
       }
       return r;
     });
@@ -3159,7 +3256,7 @@
         return `<button class="mc me" data-pick="L" data-i="${i}">Nouveau produit<br>(choisir…)</button>`;
       }
       if (!r.ln) return `<button class="mc me" data-pick="T" data-i="${i}">Pas sur le ticket<br>(choisir…)</button>`;
-      return `<div class="mc ${pair && keepT ? "keep" : keepL ? "lose" : ""}"><div class="mbox"><div><input type="text" data-r="n" data-i="${i}" value="${esc(r.n || "")}" maxlength="120"><small class="pedit">${pieces(r.ln) > 1 ? pieces(r.ln) + " × " : r.ln.w > 0 ? weightTxt(r.ln) + " · " : ""}${lang() === "en" ? "€" : ""}<input type="text" inputmode="decimal" data-price="${i}" value="${priceIn(LUReceipt.each(r.ln))}" aria-label="Prix">${lang() === "en" ? "" : " €"}${pieces(r.ln) > 1 ? `<span class="ptot" style="display:block">= ${eur(r.ln.p)}</span>` : ""}</small><small class="raw">${esc(r.ln.raw || "")}</small></div>${box(i, "T", keepT, pair ? "Garder le nom du ticket" : "Ajouter")}</div></div>`;
+      return `<div class="mc ${pair && keepT ? "keep" : keepL ? "lose" : ""}"><div class="mbox"><div><input type="text" data-r="n" data-i="${i}" value="${esc(r.n || "")}" maxlength="120"><small class="pedit">${pieces(r.ln) > 1 ? pieces(r.ln) + " × " : r.ln.w > 0 ? weightTxt(r.ln) + " × " : ""}${lang() === "en" ? "€" : ""}<input type="text" inputmode="decimal" data-price="${i}" value="${priceIn(LUReceipt.each(r.ln))}" aria-label="Prix">${lang() === "en" ? "" : " €"}${pieces(r.ln) > 1 || r.ln.w > 0 ? `<span class="ptot" style="display:block">= ${eur(r.ln.p)}</span>` : ""}</small><small class="raw">${esc(r.ln.raw || "")}</small></div>${box(i, "T", keepT, pair ? "Garder le nom du ticket" : "Ajouter")}</div></div>`;
     };
     const line = i => {
       const r = rows[i], pair = LUReceipt.isPair(r);
@@ -3187,8 +3284,8 @@
       // 2.9.4 : en pièces, on corrige le prix d'UNE pièce ; la ligne garde son total
       if (e.target.dataset.price) {
         const v = parseFloat(e.target.value.replace(",", ".")); if (isNaN(v)) return;
-        const ln = rows[+e.target.dataset.price].ln, n = pieces(ln);
-        ln.p = v * n; hd.innerHTML = head();
+        const ln = rows[+e.target.dataset.price].ln;
+        if (ln.w > 0) { ln.up = v; ln.p = v * ln.w; } else ln.p = v * pieces(ln); hd.innerHTML = head();
         const t = e.target.parentElement.querySelector(".ptot"); if (t) t.textContent = "= " + eur(ln.p);
         return;
       }
